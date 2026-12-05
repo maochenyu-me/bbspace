@@ -1,11 +1,8 @@
-// 检测是否在 CI 环境（CI 直接用官方源，本地用镜像加速）
-val isCi = System.getenv("CI") == "true" || System.getenv("GITHUB_ACTIONS") == "true"
-
 pluginManagement {
     includeBuild("build-logic")
     repositories {
-        // 阿里云镜像优先（仅本地，国内访问 Gradle 官方源 TLS 握手常失败）
-        if (!isCi) {
+        // 阿里云镜像优先（仅本地，CI 走官方源）
+        if (System.getenv("CI") != "true") {
             maven("https://maven.aliyun.com/repository/gradle-plugin") {
                 name = "AliyunGradlePlugin"
             }
@@ -35,8 +32,8 @@ plugins {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        // 阿里云镜像优先（仅本地）
-        if (!isCi) {
+        // 阿里云镜像优先（仅本地，CI 走官方源）
+        if (System.getenv("CI") != "true") {
             maven("https://maven.aliyun.com/repository/google") {
                 name = "AliyunGoogle"
                 content { includeGroupByRegex("com\\.android.*"); includeGroupByRegex("com\\.google.*"); includeGroupByRegex("androidx.*") }
