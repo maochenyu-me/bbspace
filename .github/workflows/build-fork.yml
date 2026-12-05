@@ -1,0 +1,172 @@
+name: Build Fork
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: '构建类型'
+        type: choice
+        required: true
+        default: 'release'
+        options:
+          - release
+          - debug
+          - both
+      abi:
+        description: '目标架构'
+        type: choice
+        required: true
+        default: 'arm64-v8a'
+        options:
+          - arm64-v8a
+          - armeabi-v7a
+          - all
+      version_name:
+        description: 'Version name（留空用默认 1.0.0）'
+        type: string
+        required: false
+        default: '1.0.0'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          # 依赖缓存走 GitHub cache，加速后续构建
+          cache-read-only: false
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      # ── 版本号 ──
+      - name: Resolve version
+        id: ver
+        run: |
+          NAME="${{ github.event.inputs.version_name }}"
+          [ -z "$NAME" ] && NAME="1.0.0"
+          IFS='.' read -r MAJ MIN PAT <<< "$NAME"
+          CODE=$(( MAJ * 10000 + MIN * 100 + (PAT + 0) ))
+          echo "name=$NAME" >> $GITHUB_OUTPUT
+          echo "code=$CODE" >> $GITHUB_OUTPUT
+
+      # ── ABI 参数组装 ──
+      - name: Resolve ABI
+        id: abi
+        run: |
+          ABI="${{ github.event.inputs.abi }}"
+          [ -z "$ABI" ] && ABI="all"
+          if [ "$ABI" = "all" ]; then
+            echo "gradle_prop=" >> $GITHUB_OUTPUT
+            echo "label=all" >> $GITHUB_OUTPUT
+          else
+            echo "gradle_prop=-PabiFilter=$ABI" >> $GITHUB_OUTPUT
+            echo "label=$ABI" >> $GITHUB_OUTPUT
+          fi
+
+      # ── 准备签名（release 用；secret 缺失时跳过，出未签名包）──
+      - name: Prepare fork signing
+        if: github.event.inputs.build_type != 'debug'
+        env:
+          SIGNING_STORE_FILE_BASE64: ${{ secrets.SIGNING_STORE_FILE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_STORE_FILE_BASE64" ] || [ -z "$SIGNING_STORE_PASSWORD" ] || [ -z "$SIGNING_KEY_ALIAS" ]; then
+            echo "::warning::Fork signing secrets not set, release APK will be UNSIGNED"
+            echo "HAS_FORK_SIGNING=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "$SIGNING_STORE_FILE_BASE64" | base64 --decode > "$RUNNER_TEMP/bbspace-fork.jks"
+          KEY_PASSWORD="${SIGNING_KEY_PASSWORD:-$SIGNING_STORE_PASSWORD}"
+          {
+            echo "SIGNING_STORE_FILE=$RUNNER_TEMP/bbspace-fork.jks"
+            echo "SIGNING_STORE_PASSWORD=$SIGNING_STORE_PASSWORD"
+            echo "SIGNING_KEY_ALIAS=$SIGNING_KEY_ALIAS"
+            echo "SIGNING_KEY_PASSWORD=$KEY_PASSWORD"
+            echo "HAS_FORK_SIGNING=true"
+          } >> "$GITHUB_ENV"
+
+      # ── 构建 ──
+      - name: Build debug
+        if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == 'both'
+        run: |
+          ./gradlew assembleDebug \
+            ${{ steps.abi.outputs.gradle_prop }} \
+            -PversionName=${{ steps.ver.outputs.name }} \
+            -PversionCode=${{ steps.ver.outputs.code }} \
+            --parallel --stacktrace
+
+      - name: Build release
+        if: github.event.inputs.build_type == 'release' || github.event.inputs.build_type == 'both'
+        env:
+          SIGNING_STORE_FILE: ${{ env.SIGNING_STORE_FILE }}
+          SIGNING_STORE_PASSWORD: ${{ env.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ env.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ env.SIGNING_KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease \
+            ${{ steps.abi.outputs.gradle_prop }} \
+            -PversionName=${{ steps.ver.outputs.name }} \
+            -PversionCode=${{ steps.ver.outputs.code }} \
+            --parallel --stacktrace
+
+      # ── 收集产物 ──
+      - name: Collect debug APKs
+        if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == 'both'
+        run: |
+          mkdir -p out/debug
+          find app/build/outputs/apk/debug -name '*.apk' -exec cp {} out/debug/ \;
+
+      - name: Collect release APKs
+        if: github.event.inputs.build_type == 'release' || github.event.inputs.build_type == 'both'
+        run: |
+          mkdir -p out/release
+          find app/build/outputs/apk/release -name '*.apk' -exec cp {} out/release/ \;
+
+      # ── 上传 artifact ──
+      - name: Upload debug artifacts
+        if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == 'both'
+        uses: actions/upload-artifact@v6
+        with:
+          name: bbspace-fork-${{ steps.abi.outputs.label }}-debug-${{ steps.ver.outputs.name }}
+          path: out/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload release artifacts
+        if: github.event.inputs.build_type == 'release' || github.event.inputs.build_type == 'both'
+        uses: actions/upload-artifact@v6
+        with:
+          name: bbspace-fork-${{ steps.abi.outputs.label }}-release-${{ steps.ver.outputs.name }}
+          path: out/release/*.apk
+          if-no-files-found: error
+
+      - name: Summary
+        run: |
+          {
+            echo "### BBSpace Fork 构建完成"
+            echo ""
+            echo "- 版本: \`${{ steps.ver.outputs.name }}\`"
+            echo "- 架构: \`${{ steps.abi.outputs.label }}\`"
+            echo "- 类型: \`${{ github.event.inputs.build_type }}\`"
+            if [ "${{ env.HAS_FORK_SIGNING }}" = "true" ]; then
+              echo "- 签名: fork 签名"
+            elif [ "${{ github.event.inputs.build_type }}" != "debug" ]; then
+              echo "- 签名: ⚠️ 未签名（未配置 secrets）"
+            fi
+            echo ""
+            echo "在本次运行页面底部的 **Artifacts** 区下载 APK。"
+          } >> "$GITHUB_STEP_SUMMARY"

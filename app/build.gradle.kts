@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -6,13 +8,22 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
-val signingStoreFile: String? = providers.gradleProperty("SIGNING_STORE_FILE").orNull
+// 加载本机签名配置（gradle-local.properties，不提交到 Git）
+val localSigningProps = Properties().apply {
+    rootProject.file("gradle-local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
+val signingStoreFile: String? = localSigningProps.getProperty("SIGNING_STORE_FILE")
+    ?: providers.gradleProperty("SIGNING_STORE_FILE").orNull
     ?: System.getenv("SIGNING_STORE_FILE")
-val signingStorePassword: String? = providers.gradleProperty("SIGNING_STORE_PASSWORD").orNull
+val signingStorePassword: String? = localSigningProps.getProperty("SIGNING_STORE_PASSWORD")
+    ?: providers.gradleProperty("SIGNING_STORE_PASSWORD").orNull
     ?: System.getenv("SIGNING_STORE_PASSWORD")
-val signingKeyAlias: String? = providers.gradleProperty("SIGNING_KEY_ALIAS").orNull
+val signingKeyAlias: String? = localSigningProps.getProperty("SIGNING_KEY_ALIAS")
+    ?: providers.gradleProperty("SIGNING_KEY_ALIAS").orNull
     ?: System.getenv("SIGNING_KEY_ALIAS")
-val signingKeyPassword: String? = providers.gradleProperty("SIGNING_KEY_PASSWORD").orNull
+val signingKeyPassword: String? = localSigningProps.getProperty("SIGNING_KEY_PASSWORD")
+    ?: providers.gradleProperty("SIGNING_KEY_PASSWORD").orNull
     ?: System.getenv("SIGNING_KEY_PASSWORD")
     ?: signingStorePassword
 val hasReleaseSigning: Boolean =
@@ -56,6 +67,16 @@ android {
         }
     }
 
+    // 支持命令行/脚本指定单架构构建：./gradlew assembleDebug -PabiFilter=arm64-v8a
+    val abiFilter = (project.findProperty("abiFilter") as String?)?.trim()
+    if (!abiFilter.isNullOrBlank()) {
+        splits {
+            abi {
+                include(abiFilter)
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -63,6 +84,8 @@ android {
         }
 
         release {
+            // 区别于官方包，避免与上游 naaammme/bbspace 签名冲突无法覆盖安装
+            applicationIdSuffix = ".fork"
             isMinifyEnabled = true
             isShrinkResources = true
             if (hasReleaseSigning) {
