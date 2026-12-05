@@ -1,6 +1,10 @@
 pluginManagement {
     includeBuild("build-logic")
     repositories {
+        // 阿里云镜像优先（国内访问 Gradle 官方源 TLS 握手常失败）
+        maven("https://maven.aliyun.com/repository/gradle-plugin") {
+            name = "AliyunGradlePlugin"
+        }
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
@@ -26,6 +30,17 @@ plugins {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        // 阿里云镜像优先
+        maven("https://maven.aliyun.com/repository/google") {
+            name = "AliyunGoogle"
+            content { includeGroupByRegex("com\\.android.*"); includeGroupByRegex("com\\.google.*"); includeGroupByRegex("androidx.*") }
+        }
+        maven("https://maven.aliyun.com/repository/central") {
+            name = "AliyunCentral"
+        }
+        maven("https://maven.aliyun.com/repository/public") {
+            name = "AliyunPublic"
+        }
         google()
         mavenCentral()
         maven("https://jitpack.io") {
