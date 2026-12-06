@@ -152,8 +152,8 @@ fun AboutScreen(
         item(key = "github") {
             LinkCard(
                 title = "GitHub 开源仓库",
-                subtitle = "github.com/naaammme/bbspace",
-                url = "https://github.com/naaammme/bbspace"
+                subtitle = "github.com/maochenyu-me/bbspace",
+                url = "https://github.com/maochenyu-me/bbspace"
             )
         }
     }
