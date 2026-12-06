@@ -311,7 +311,7 @@ class VideoPlaybackController @Inject internal constructor(
         }
 
         val token = ++openId
-        nextPlayWhenReady = true
+        nextPlayWhenReady = playbackPrefs.autoPlay.current
         val initState = PlayerSessionState(
             request = request,
             biz = reuseDetail?.biz ?: request.biz.biz,
@@ -427,7 +427,7 @@ class VideoPlaybackController @Inject internal constructor(
         } catch (t: Exception) {
             if (openId != token) return
 
-            nextPlayWhenReady = true
+            nextPlayWhenReady = playbackPrefs.autoPlay.current
             sponsorBlock.clear()
             Logger.e(TAG, t) {
                 "load playback source failed biz=${request.biz.biz} " +
@@ -461,7 +461,7 @@ class VideoPlaybackController @Inject internal constructor(
         val detached = reporter.detachSession(playbackState.playbackState, progress.positionMs)
         _target.value = nextTarget
         wasEnded = false
-        nextPlayWhenReady = true
+        nextPlayWhenReady = playbackPrefs.autoPlay.current
         sponsorBlock.clear()
         danmakuSession.clear()
         vodSession.value = nextState ?: PlayerSessionState(biz = PlayBiz.UGC)
