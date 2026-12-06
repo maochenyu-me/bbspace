@@ -348,6 +348,10 @@ class PlaybackPrefs @Inject constructor(
     val autoPlay = store.boolean("auto_play", true)
     val gestureSpeed = store.float("gesture_speed", 2f, range = 0.25f..3f)
     val doubleTapSeekSec = store.int("double_tap_seek_sec", 20, range = 1..20)
+    // 二改新增：画面中部竖向滑动切换全屏开关（默认关闭）
+    val centerSwipeFullscreenEnabled = store.boolean("center_swipe_fullscreen_enabled", false)
+    // 二改新增：全屏滑动手势方向反转（默认非全屏上滑进全屏/全屏下滑退出，开启后反过来）
+    val fullscreenSwipeReverse = store.boolean("fullscreen_swipe_reverse", false)
     val videoCdnMode = store.enum("video_cdn_mode", VideoCdnMode.Backup2)
     val videoPlaybackMode = store.enum("video_playback_mode", VideoPlaybackMode.PauseAtEnd)
     val sponsorBlockMode = store.enum("sponsor_block_mode", SponsorBlockMode.Off)

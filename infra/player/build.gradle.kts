@@ -44,5 +44,8 @@ dependencies {
     implementation(libs.media3.datasource.okhttp)
     api(libs.media3.ui)
     implementation(libs.danmakuFlameMaster)
+
+    // 二改新增：中部滑动切换全屏判定逻辑的单元测试
+    testImplementation(libs.junit)
 }
 

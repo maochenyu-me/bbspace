@@ -65,6 +65,7 @@ import com.naaammme.bbspace.infra.player.danmaku.DanmakuOverlayState
 import com.naaammme.bbspace.infra.player.danmaku.DanmakuRenderMode
 import com.naaammme.bbspace.infra.player.danmaku.rememberDanmakuOverlayState
 import com.naaammme.bbspace.infra.player.pinchVideoZoom
+import com.naaammme.bbspace.infra.player.centerSwipeFullscreenGesture
 import com.naaammme.bbspace.infra.player.rememberVideoContentFrame
 import com.naaammme.bbspace.infra.player.rememberVideoZoomState
 import com.naaammme.bbspace.infra.player.resetVideoZoomOnSizeChanged
@@ -87,6 +88,9 @@ internal fun LivePlayerPane(
     onTogglePlay: () -> Unit,
     onToggleDanmaku: (Boolean) -> Unit,
     onRetry: () -> Unit,
+    // 二改新增：中部滑动切换全屏开关与方向反转
+    centerSwipeFullscreenEnabled: Boolean = false,
+    fullscreenSwipeReverse: Boolean = false,
     onSwitchQuality: (Int) -> Unit,
     danmakuConfig: DanmakuConfig,
     modifier: Modifier = Modifier
@@ -213,6 +217,13 @@ internal fun LivePlayerPane(
             modifier = Modifier
                 .fillMaxSize()
                 .pinchVideoZoom(zoomState)
+                // 二改新增：画面中部竖向滑动切换全屏
+                .centerSwipeFullscreenGesture(
+                    enabled = centerSwipeFullscreenEnabled,
+                    isFullscreen = isFull,
+                    reverse = fullscreenSwipeReverse,
+                    onToggleFullscreen = onToggleFull
+                )
                 .clickable(
                     interactionSource = tapSrc,
                     indication = null

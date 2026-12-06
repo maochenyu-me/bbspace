@@ -114,3 +114,54 @@
 - `BackupSettingsCard` / `BackupViewModel` 是全新文件，无冲突风险
 - 设置页新增了 `material-icons-extended` 和 `activity-compose` 依赖，上游若也引入这两个依赖可能重复声明
 
+---
+
+## 视频播放器中部滑动切换全屏（feat/center-swipe-fullscreen，2026-12-06）
+
+### 功能说明
+- 画面中部竖向滑动进入/退出全屏，参照复刻 BiliPai：非全屏上滑进全屏、全屏下滑退全屏（可反向）
+- 判定逻辑：屏幕左侧区域=亮度、右侧区域=音量、中间区域=全屏功能区；竖向拖动累积超过阈值（50dp）后松手触发
+- 适配三类播放器：普通视频（VideoPlayerPane）、直播（LivePlayerPane）、下载视频（DownloadPlayerPane）
+- 适配横竖屏：横屏全屏时中间区域竖向滑动同样响应（下滑退全屏/上滑退全屏）
+- **音视频设置新增「手势」分区，两个开关（默认全关）**：
+  - 中部滑动切换全屏（总开关）
+  - 全屏滑动手势方向反转（开启后下滑进全屏/上滑退全屏；仅在总开关开启时可调）
+
+### 判定逻辑核心（复用 infra/player）
+- 非全屏 + 非反向：上滑进全屏
+- 非全屏 + 反向：下滑进全屏
+- 全屏 + 非反向：下滑退全屏
+- 全屏 + 反向：上滑退全屏
+
+### 新增文件
+| 文件 | 说明 |
+|------|------|
+| `infra/player/.../CenterSwipeFullscreen.kt` | 纯判定逻辑：`resolveSwipeZone`（分区）、`shouldToggleFullscreenBySwipe`（阈值触发）、`fullscreenSwipeHintFraction`（跟随提示进度） |
+| `infra/player/.../SwipeFullscreenGesture.kt` | 可复用 `Modifier.centerSwipeFullscreenGesture(...)`：给直播/下载等无手势基础设施的播放器叠加中部竖滑全屏检测 |
+| `infra/player/src/test/.../CenterSwipeFullscreenTest.kt` | 判定逻辑单元测试（分区、阈值触发、方向反转、提示进度），JUnit 4 |
+
+### 修改文件
+| 文件 | 改动 |
+|------|------|
+| `infra/player/build.gradle.kts` | 新增 `testImplementation(libs.junit)` 测试依赖 |
+| `core/settings/.../AppPrefs.kt` | `PlaybackPrefs` 新增 `centerSwipeFullscreenEnabled` / `fullscreenSwipeReverse` 两个开关（默认 false） |
+| `feature/settings/.../SettingsUi.kt` | `SettingSwitch` 新增可选 `enabled` 参数（控制方向反转项在主开关关闭时置灰） |
+| `feature/settings/.../AudioVideoSettingsScreen.kt` | 音视频设置新增「手势」分区 + 两个开关；收集主开关状态控制反转项可用性 |
+| `feature/video/.../VideoGestureController.kt` | `DragType` 新增 `FullscreenSwipe`；`videoGestures` 新增 `centerSwipeFullscreenEnabled`/`fullscreenSwipeReverse`/`isFullscreen`/`onToggleFullscreen` 参数；中部竖滑进入全屏手势，Drag 阶段更新提示 fraction，DragEnd 阶段按阈值回调 `onToggleFullscreen` |
+| `feature/video/.../VideoPlayerPane.kt` | 收集两个开关，透传给 `VideoPlayerOverlay` 和 `videoGestures`；`VideoPlayerOverlay` 签名新增两个参数 |
+| `feature/video/.../VideoViewModel.kt` | 新增 `centerSwipeFullscreenEnabled` / `fullscreenSwipeReverse` 两个 StateFlow |
+| `feature/live/.../LiveViewModel.kt` | 同上，新增两个 StateFlow |
+| `feature/live/.../LiveScreen.kt` | 收集两个开关，透传给 `LivePlayerPane` |
+| `feature/live/.../LivePlayerPane.kt` | 签名新增 `centerSwipeFullscreenEnabled`/`fullscreenSwipeReverse`；手势区叠加 `centerSwipeFullscreenGesture(...)` |
+| `feature/download/.../DownloadPlayerViewModel.kt` | 新增两个 StateFlow |
+| `feature/download/.../DownloadPlayerPane.kt` | 内部收集开关，手势区叠加 `centerSwipeFullscreenGesture(...)` |
+
+### 上游合并注意
+- 全部改动标注 `// 二改新增` 注释，冲突时优先保留本仓库改动
+- **`infra/player` 新增了 `testImplementation(libs.junit)`**，上游若也加 junit 依赖可能重复声明（低风险）
+- **`VideoGestureController.videoGestures` 签名有变更**（新增 4 个尾部参数），上游若也改这个函数需仔细对比
+- **`VideoPlayerOverlay` / `LivePlayerPane` / `DownloadPlayerPane` 签名有变更**，上游若同步改动这些 Composable 需留意
+- `SwipeFullscreenThresholdDp` 保持 public（跨模块被 feature/video 访问），上游合并时若有人改它为 internal 会编译失败
+- **视频播放器走 `videoGestures` 内部集成**（避免与中央手势区事件竞争），直播/下载走 `Modifier.centerSwipeFullscreenGesture(...)` 叠加——两条路径都要留意
+- 中部滑动仅识别起点在画面中间区域（左右各 20% 留给亮度/音量，与 BiliPai 一致），横竖屏均响应
+

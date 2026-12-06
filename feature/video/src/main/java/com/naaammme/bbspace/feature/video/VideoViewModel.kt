@@ -43,6 +43,12 @@ class VideoViewModel @Inject constructor(
     val doubleTapSeekSec: StateFlow<Int> =
         playbackPrefs.doubleTapSeekSec.stateIn(viewModelScope)
 
+    // 二改新增：中部滑动切换全屏开关 + 方向反转
+    val centerSwipeFullscreenEnabled: StateFlow<Boolean> =
+        playbackPrefs.centerSwipeFullscreenEnabled.stateIn(viewModelScope)
+    val fullscreenSwipeReverse: StateFlow<Boolean> =
+        playbackPrefs.fullscreenSwipeReverse.stateIn(viewModelScope)
+
     val danmakuConfig: StateFlow<DanmakuConfig> = danmakuPrefs.config
         .stateInWhileSubscribed(viewModelScope, danmakuPrefs.currentConfig())
 

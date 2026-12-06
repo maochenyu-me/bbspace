@@ -44,6 +44,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.naaammme.bbspace.core.designsystem.icon.AppIcons
 import com.naaammme.bbspace.infra.player.VideoZoomState
+// 二改新增：中部滑动切换全屏的阈值与判定逻辑
+import com.naaammme.bbspace.infra.player.SwipeFullscreenThresholdDp
+import com.naaammme.bbspace.infra.player.fullscreenSwipeHintFraction
+import com.naaammme.bbspace.infra.player.shouldToggleFullscreenBySwipe
 import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
@@ -66,6 +70,11 @@ class VideoGestureState {
     var doubleTapHint by mutableStateOf<DoubleTapHint?>(null)
         internal set
 
+    // 二改新增：中部竖向滑动全屏手势，复用 dragFraction 显示跟随提示
+    var centerSwipeFullscreenEnabled: Boolean = false
+    var fullscreenSwipeReverse: Boolean = false
+    var onToggleFullscreen: () -> Unit = {}
+
     internal var doubleTapToken by mutableLongStateOf(0L)
     internal var dragStartPosMs by mutableLongStateOf(0L)
 
@@ -82,7 +91,7 @@ class VideoGestureState {
     }
 }
 
-enum class DragType { None, Seek, Brightness, Volume }
+enum class DragType { None, Seek, Brightness, Volume, FullscreenSwipe }
 
 sealed interface DoubleTapHint {
     data object Play : DoubleTapHint
@@ -116,7 +125,12 @@ internal fun Modifier.videoGestures(
     onDragEnd: () -> Unit = {},
     isPlaying: () -> Boolean,
     positionMs: () -> Long,
-    durationMs: () -> Long
+    durationMs: () -> Long,
+    // 二改新增：中部竖向滑动切换全屏开关、方向反转与回调
+    centerSwipeFullscreenEnabled: Boolean = false,
+    fullscreenSwipeReverse: Boolean = false,
+    isFullscreen: Boolean = false,
+    onToggleFullscreen: () -> Unit = {},
 ): Modifier {
     val curDoubleTapSeekSec by rememberUpdatedState(doubleTapSeekSec)
     val curToggleControls by rememberUpdatedState(onToggleControls)
@@ -132,6 +146,11 @@ internal fun Modifier.videoGestures(
     val curPositionMs by rememberUpdatedState(positionMs)
     val curZoomState by rememberUpdatedState(zoomState)
     val curDurationMs by rememberUpdatedState(durationMs)
+    // 二改新增：全屏手势参数走 rememberUpdatedState，避免拖动过程中读到过期值
+    val curCenterSwipeFullscreenEnabled by rememberUpdatedState(centerSwipeFullscreenEnabled)
+    val curFullscreenSwipeReverse by rememberUpdatedState(fullscreenSwipeReverse)
+    val curIsFullscreen by rememberUpdatedState(isFullscreen)
+    val curOnToggleFullscreen by rememberUpdatedState(onToggleFullscreen)
     val visibleStatusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val hiddenStatusBarHeight = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues()
         .calculateTopPadding()
@@ -146,6 +165,8 @@ internal fun Modifier.videoGestures(
         val longPressTimeout = viewConfiguration.longPressTimeoutMillis
         val doubleTapTimeout = viewConfiguration.doubleTapTimeoutMillis
         val topVerticalDragBlockPx = topVerticalDragBlockHeight.toPx()
+        // 二改新增：全屏滑动阈值（50dp）转像素
+        val swipeFullscreenThresholdPx = SwipeFullscreenThresholdDp.toPx()
 
         awaitPointerEventScope {
             var pendingTap = false
@@ -243,6 +264,17 @@ internal fun Modifier.videoGestures(
                                 if (state.dragType == DragType.Seek) {
                                     curSeekTo(state.dragSeekPosMs ?: state.dragStartPosMs)
                                 }
+                                // 二改新增：全屏滑动手势松手时按阈值判定是否切换全屏
+                                if (state.dragType == DragType.FullscreenSwipe &&
+                                    shouldToggleFullscreenBySwipe(
+                                        isFullscreen = curIsFullscreen,
+                                        reverseGesture = curFullscreenSwipeReverse,
+                                        totalDragY = totalDelta.y,
+                                        thresholdPx = swipeFullscreenThresholdPx
+                                    )
+                                ) {
+                                    curOnToggleFullscreen()
+                                }
                                 state.resetDrag()
                                 curDragEnd()
                             }
@@ -269,6 +301,8 @@ internal fun Modifier.videoGestures(
                                     downPos.y <= topVerticalDragBlockPx -> DragType.None
                                     zoneX < SIDE_GESTURE_ZONE -> DragType.Brightness
                                     zoneX > RIGHT_GESTURE_ZONE_START -> DragType.Volume
+                                    // 二改新增：中部区域竖向滑动，开关开启时进入全屏切换手势
+                                    curCenterSwipeFullscreenEnabled -> DragType.FullscreenSwipe
                                     else -> DragType.None
                                 }
                                 state.dragStartPosMs = curPositionMs()
@@ -299,6 +333,15 @@ internal fun Modifier.videoGestures(
                                 DragType.Volume -> {
                                     val deltaFrac = (-totalDelta.y / (h * DRAG_SENSITIVITY)).coerceIn(-1f, 1f)
                                     state.dragFraction = curVolumeDelta(deltaFrac)
+                                }
+                                // 二改新增：全屏滑动过程中更新跟随提示进度
+                                DragType.FullscreenSwipe -> {
+                                    state.dragFraction = fullscreenSwipeHintFraction(
+                                        isFullscreen = curIsFullscreen,
+                                        reverseGesture = curFullscreenSwipeReverse,
+                                        totalDragY = totalDelta.y,
+                                        thresholdPx = swipeFullscreenThresholdPx
+                                    )
                                 }
                                 DragType.None -> {}
                             }
