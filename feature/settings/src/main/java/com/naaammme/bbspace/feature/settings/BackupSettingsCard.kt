@@ -134,7 +134,7 @@ fun BackupSettingsCard(
             onDismissRequest = { pendingImportUri = null },
             title = { Text("确认导入备份") },
             text = {
-                Text("导入后当前设置和账号登录态将被备份文件内容覆盖，此操作不可撤销。确定继续吗？")
+                Text("导入后当前设置和账号登录态将被备份文件内容覆盖，此操作不可撤销。\n\n导入完成后请重启应用，以确保登录态完全生效。确定继续吗？")
             },
             confirmButton = {
                 TextButton(
