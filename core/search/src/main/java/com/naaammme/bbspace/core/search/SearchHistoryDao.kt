@@ -45,6 +45,10 @@ abstract class SearchHistoryDao {
     @Query("DELETE FROM search_history WHERE keyword = :keyword")
     abstract suspend fun deleteByKeyword(keyword: String)
 
+    // 二改新增：清空全部搜索历史
+    @Query("DELETE FROM search_history")
+    abstract suspend fun clearAll()
+
     @Query(
         """
         SELECT keyword

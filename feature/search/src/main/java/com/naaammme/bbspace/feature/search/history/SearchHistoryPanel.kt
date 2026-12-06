@@ -12,6 +12,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,16 +42,42 @@ fun SearchHistoryPanel(
     order: SearchHistoryOrder,
     onToggleOrder: () -> Unit,
     onSearch: (String) -> Unit,
-    onDelete: (String) -> Unit
+    onDelete: (String) -> Unit,
+    onClear: () -> Unit,
+    recordEnabled: Boolean,
+    onToggleRecord: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var displayCap by remember { mutableStateOf(DISPLAY_STEP) }
+    var showClearDialog by remember { mutableStateOf(false) }
     val visible = remember(histories, displayCap) {
         histories.take(displayCap)
     }
     val hasMore = histories.size > displayCap
 
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            title = { Text("清空搜索历史") },
+            text = { Text("确定要清空全部搜索历史吗？此操作不可撤销。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onClear()
+                    showClearDialog = false
+                }) {
+                    Text("清空")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) {
+                    Text("取消")
+                }
+            }
+        )
+    }
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -60,14 +94,56 @@ fun SearchHistoryPanel(
                     text = "搜索历史",
                     style = MaterialTheme.typography.titleMedium
                 )
-                TextButton(onClick = onToggleOrder) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // 搜索历史记录开关（Check=记录中，Close=已关闭）
+                    IconButton(onClick = { onToggleRecord(!recordEnabled) }) {
+                        Icon(
+                            imageVector = if (recordEnabled) Icons.Filled.Check else Icons.Filled.Close,
+                            contentDescription = if (recordEnabled) "关闭搜索记录" else "开启搜索记录",
+                            tint = if (recordEnabled) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    // 排序切换（Refresh 图标，文字展示当前排序）
+                    IconButton(onClick = onToggleOrder) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = "切换排序方式"
+                        )
+                    }
+                    // 清空全部历史
+                    if (histories.isNotEmpty()) {
+                        IconButton(onClick = { showClearDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = "清空历史"
+                            )
+                        }
+                    }
                     Text(
                         text = when (order) {
-                            SearchHistoryOrder.TIME -> "最热"
-                            SearchHistoryOrder.HOT -> "最新"
-                        }
+                            SearchHistoryOrder.TIME -> "最新"
+                            SearchHistoryOrder.HOT -> "最热"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = 4.dp)
                     )
                 }
+            }
+        }
+
+        if (!recordEnabled) {
+            item(
+                key = "record_off_tip",
+                contentType = "tip"
+            ) {
+                Text(
+                    text = "搜索记录已关闭，新搜索不会保存",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
             }
         }
 

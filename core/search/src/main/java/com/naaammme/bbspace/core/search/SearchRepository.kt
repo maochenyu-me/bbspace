@@ -11,7 +11,9 @@ import com.bapis.bilibili.polymer.app.search.v1.Item
 import com.bapis.bilibili.polymer.app.search.v1.SearchAllRequest
 import com.bapis.bilibili.polymer.app.search.v1.SearchAllResponse
 import com.bapis.bilibili.polymer.app.search.v1.Sort
+import com.naaammme.bbspace.core.common.BiliConstants
 import com.naaammme.bbspace.core.common.media.httpsImageUrl
+import com.naaammme.bbspace.core.model.HotSearchItem
 import com.naaammme.bbspace.core.model.SearchFeedbackItem as SearchFdItem
 import com.naaammme.bbspace.core.model.SearchFeedbackSec
 import com.naaammme.bbspace.core.model.SearchFilter
@@ -25,6 +27,8 @@ import com.naaammme.bbspace.core.model.SearchVideo
 import com.naaammme.bbspace.core.model.VideoTarget
 import com.naaammme.bbspace.core.model.VideoTargetTool
 import com.naaammme.bbspace.infra.grpc.BiliGrpcClient
+import com.naaammme.bbspace.infra.network.BiliRestClient
+import com.naaammme.bbspace.infra.network.BiliRestProfile
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -33,12 +37,17 @@ import dagger.hilt.components.SingletonComponent
 import java.util.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 @Singleton
 class SearchRepository @Inject constructor(
     private val grpcClient: BiliGrpcClient,
+    private val restClient: BiliRestClient,
     private val searchHistoryDao: SearchHistoryDao
 ) {
 
@@ -101,6 +110,55 @@ class SearchRepository @Inject constructor(
         val query = keyword.trim()
         if (query.isBlank()) return
         searchHistoryDao.deleteByKeyword(query)
+    }
+
+    /**
+     * 清空全部搜索历史
+     */
+    suspend fun clearHistory() {
+        searchHistoryDao.clearAll()
+    }
+
+    /**
+     * 获取 B 站热搜榜单
+     *
+     * 走公开 hotword 接口，无需 WBI 签名
+     * 返回按接口顺序排列的词条，[HotSearchItem.rank] 从 1 开始
+     */
+    suspend fun fetchHotSearch(limit: Int = DEFAULT_HOT_LIMIT): List<HotSearchItem> =
+        withContext(Dispatchers.IO) {
+            val json = restClient.getPlain(
+                url = "${BiliConstants.BASE_URL_API}$HOTWORD_ENDPOINT",
+                params = buildMap { put("limit", limit.toString()) },
+                profile = BiliRestProfile.APP
+            )
+            parseHotSearch(json)
+        }
+
+    private fun parseHotSearch(json: JSONObject): List<HotSearchItem> {
+        val data = json.optJSONObject("data") ?: return emptyList()
+        val list = data.optJSONArray("list") ?: return emptyList()
+        return parseHotList(list)
+    }
+
+    private fun parseHotList(arr: JSONArray): List<HotSearchItem> {
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val keyword = obj.optString("keyword").trim()
+                if (keyword.isBlank()) continue
+                add(
+                    HotSearchItem(
+                        keyword = keyword,
+                        showName = obj.optString("show_name").trim(),
+                        icon = obj.optString("icon").trim(),
+                        showLiveIcon = obj.optBoolean("show_live_icon", false),
+                        recommendReason = obj.optString("recommend_reason").trim(),
+                        rank = i + 1
+                    )
+                )
+            }
+        }
     }
 
     fun observeHistory(
@@ -234,6 +292,9 @@ class SearchRepository @Inject constructor(
         const val CATEGORY_KEY = "category"
         const val DURATION_KEY = "duration"
 
+        // 二改新增：热搜接口端点与默认数量
+        const val HOTWORD_ENDPOINT = "/main/hotword"
+        const val DEFAULT_HOT_LIMIT = 30
     }
 }
 

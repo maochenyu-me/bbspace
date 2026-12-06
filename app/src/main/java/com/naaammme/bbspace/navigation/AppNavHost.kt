@@ -92,6 +92,9 @@ import com.naaammme.bbspace.feature.listen.navigation.listenDetailScreen
 import com.naaammme.bbspace.feature.live.LiveViewModel
 import com.naaammme.bbspace.feature.search.navigation.navigateToSearch
 import com.naaammme.bbspace.feature.search.navigation.searchScreen
+import com.naaammme.bbspace.feature.search.hot.hotSearchRankingScreen
+import com.naaammme.bbspace.feature.search.hot.navigateToHotSearchRanking
+import com.naaammme.bbspace.feature.search.navigation.navigateToSearchWithKeyword
 import com.naaammme.bbspace.feature.settings.navigation.HOME_INTEREST_ROUTE
 import com.naaammme.bbspace.feature.settings.navigation.SETTINGS_ROUTE
 import com.naaammme.bbspace.feature.settings.navigation.SettingsNavigation
@@ -281,7 +284,15 @@ fun AppNavHost(
                 )
                 settingsNavigation.register(this, rootNavController)
                 searchScreen(
-                    onBack = { rootNavController.popBackStack() }
+                    onBack = { rootNavController.popBackStack() },
+                    // 二改：热搜完整榜单入口
+                    onOpenRanking = { rootNavController.navigateToHotSearchRanking() }
+                )
+                hotSearchRankingScreen(
+                    onBack = { rootNavController.popBackStack() },
+                    onSearch = { keyword ->
+                        rootNavController.navigateToSearchWithKeyword(keyword)
+                    }
                 )
                 historyScreen(
                     onBack = { rootNavController.popBackStack() },

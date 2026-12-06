@@ -88,6 +88,24 @@ class BiliRestClient @Inject constructor(
     }
 
     /**
+     * 发送不签名的 GET 请求并要求 code == 0
+     *
+     * 用于无需 appsec 签名的公开接口（如热搜 hotword）
+     * params 直接拼进 URL query，不做签名
+     */
+    suspend fun getPlain(
+        url: String,
+        params: Map<String, String> = emptyMap(),
+        profile: BiliRestProfile = BiliRestProfile.APP
+    ): JSONObject {
+        val query = if (params.isEmpty()) "" else "?" + params.entries.joinToString("&") { (k, v) ->
+            "${java.net.URLEncoder.encode(k, "UTF-8")}=${java.net.URLEncoder.encode(v, "UTF-8")}"
+        }
+        val fullUrl = "$url$query"
+        return requireSuccess(executeJson(Request.Builder().url(fullUrl).get().withHeaders(profile).build()))
+    }
+
+    /**
      * 检查 B站标准 JSON 响应的 code 字段
      */
     private fun requireSuccess(json: JSONObject): JSONObject {

@@ -42,6 +42,7 @@ import com.naaammme.bbspace.core.model.SpaceRoute
 import com.naaammme.bbspace.core.navigation.LocalContentNavigator
 import com.naaammme.bbspace.feature.search.filter.SearchFiltersSheet
 import com.naaammme.bbspace.feature.search.history.SearchHistoryPanel
+import com.naaammme.bbspace.feature.search.hot.HotSearchPanel
 import com.naaammme.bbspace.feature.search.result.SearchAuthorCard
 import com.naaammme.bbspace.feature.search.result.SearchCard
 
@@ -49,6 +50,8 @@ import com.naaammme.bbspace.feature.search.result.SearchCard
 @Composable
 fun SearchScreen(
     onBack: () -> Unit,
+    onOpenRanking: () -> Unit = {},
+    initialKeyword: String = "",
     viewModel: SearchViewModel = hiltViewModel()
 ) {
     val navigator = LocalContentNavigator.current
@@ -56,6 +59,11 @@ fun SearchScreen(
     val videos by viewModel.videos.collectAsStateWithLifecycle()
     val histories by viewModel.histories.collectAsStateWithLifecycle()
     val historyOrder by viewModel.currentHistoryOrder.collectAsStateWithLifecycle()
+    val hotSearchList by viewModel.hotSearchList.collectAsStateWithLifecycle()
+    val hotSearchEnabled = viewModel.hotSearchEnabled
+    val hotSearchLoading = viewModel.hotSearchLoading
+    val hotSearchError = viewModel.hotSearchError
+    val recordSearchHistory = viewModel.recordSearchHistory
     val keyboard = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
     val hasItems = authors.isNotEmpty() || videos.isNotEmpty()
@@ -89,6 +97,21 @@ fun SearchScreen(
     LaunchedEffect(shouldLoadMore) {
         if (shouldLoadMore) {
             viewModel.loadMore()
+        }
+    }
+
+    // 二改新增：空白态且热搜开启时自动加载热搜
+    LaunchedEffect(hotSearchEnabled, viewModel.keyword) {
+        if (viewModel.keyword.isBlank() && hotSearchEnabled) {
+            viewModel.loadHotSearch()
+        }
+    }
+
+    // 二改新增：从热搜榜单带关键词进入时自动触发搜索
+    LaunchedEffect(initialKeyword) {
+        if (initialKeyword.isNotBlank() && viewModel.input.isBlank()) {
+            viewModel.updateInput(initialKeyword)
+            viewModel.submitSearch(initialKeyword)
         }
     }
 
@@ -177,17 +200,53 @@ fun SearchScreen(
                 }
 
                 viewModel.keyword.isBlank() -> {
-                    if (histories.isNotEmpty()) {
-                        SearchHistoryPanel(
-                            histories = histories,
-                            order = historyOrder,
-                            onToggleOrder = viewModel::toggleHistoryOrder,
-                            onSearch = { keyword ->
-                                keyboard?.hide()
-                                viewModel.submitSearch(keyword)
-                            },
-                            onDelete = viewModel::deleteHistory
-                        )
+                    // 二改：空白态展示热搜 + 搜索历史
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        if (hotSearchEnabled) {
+                            item(
+                                key = "hot_search",
+                                contentType = "hot_search"
+                            ) {
+                                HotSearchPanel(
+                                    items = hotSearchList,
+                                    isLoading = hotSearchLoading,
+                                    error = hotSearchError,
+                                    onRefresh = viewModel::loadHotSearch,
+                                    onOpenRanking = onOpenRanking,
+                                    onToggle = { viewModel.toggleHotSearch(false) },
+                                    onSearch = { keyword ->
+                                        keyboard?.hide()
+                                        viewModel.submitSearch(keyword)
+                                    }
+                                )
+                            }
+                        }
+
+                        if (histories.isNotEmpty()) {
+                            item(
+                                key = "search_history",
+                                contentType = "search_history"
+                            ) {
+                                SearchHistoryPanel(
+                                    histories = histories,
+                                    order = historyOrder,
+                                    onToggleOrder = viewModel::toggleHistoryOrder,
+                                    onSearch = { keyword ->
+                                        keyboard?.hide()
+                                        viewModel.submitSearch(keyword)
+                                    },
+                                    onDelete = viewModel::deleteHistory,
+                                    onClear = viewModel::clearHistory,
+                                    recordEnabled = recordSearchHistory,
+                                    onToggleRecord = viewModel::toggleRecordHistory
+                                )
+                            }
+                        }
                     }
                 }
 

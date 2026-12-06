@@ -468,3 +468,15 @@ class SystemPrefs @Inject constructor(
     val useSystemDns = store.boolean("use_system_dns", false)
     val blockGaia = store.boolean("block_gaia", false)
 }
+
+// 二改新增：搜索页偏好设置（热搜开关、搜索历史记录开关）
+@Singleton
+class SearchPrefs @Inject constructor(
+    private val store: SettingStore
+) {
+    // 热搜功能总开关，关闭后搜索页不显示热搜区域
+    val hotSearchEnabled = store.boolean("hot_search_enabled", true)
+
+    // 搜索历史记录开关，关闭后新搜索不写入历史（已有记录保留）
+    val recordSearchHistory = store.boolean("record_search_history", true)
+}
