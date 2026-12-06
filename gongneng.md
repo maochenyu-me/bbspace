@@ -67,3 +67,48 @@
 ### 上游合并注意
 - `VideoPlaybackController` 的 `openVideo` / `switchTo` / catch 块内 `nextPlayWhenReady = ...` 赋值行是二改点，上游若改动这三处需重点对比
 - `PlaybackPrefs` 与 `PlaybackSettingsSection` 的 switches 列表是高频追加区，冲突概率中等
+
+---
+
+## 设置备份导入导出（feat/backup-restore，2026-12-06）
+
+### 功能说明
+- 设置页「恢复默认设置」卡片上方新增「备份与恢复」卡片
+- **导出备份**：一键把「设置页全部配置 + 播放器『更多』面板的播放/弹幕设置 + B 站账号登录态」打包导出为 JSON 文件，走系统 SAF 文件选择器选保存位置，默认文件名 `bbspace_backup_yyyyMMdd_HHmmss.json`
+- **导入备份**：从备份文件恢复上述全部内容，走 SAF 选文件，导入前弹窗二次确认（覆盖式恢复，不可撤销）
+- 设置配置与播放器「更多」设置同存于 `app_settings` DataStore，文件层面无法拆分，故**整包备份**（克喵确认）
+- 登录态**原样导出**（含 access_token/refresh_token/cookies，克喵确认），备份文件含敏感凭证需自行妥善保管
+- 导出跳过运行时状态键 `interest_done`（非用户配置）；导入按原始类型精确还原（boolean/int/long/float/string），版本号校验防止高版本备份误导入
+
+### 新增文件
+| 文件 | 说明 |
+|------|------|
+| `core/settings/.../backup/BackupManager.kt` | 备份核心逻辑：`exportBackup()` 导出设置+账号 JSON、`importBackup()` 解析并恢复；`BackupResult` 结果统计 |
+| `feature/settings/.../BackupSettingsCard.kt` | 设置页备份入口卡片（SAF 导出/导入 + 导入确认弹窗） |
+| `feature/settings/.../BackupViewModel.kt` | 备份 ViewModel：调用 BackupManager 读写 SAF Uri，管理 `BackupUiState` 处理状态与结果反馈 |
+
+### 修改文件
+| 文件 | 改动 |
+|------|------|
+| `core/settings/.../AppPrefs.kt` | `SettingStore` 新增 `readAllRaw()` / `writeAllRaw()`（internal，按原始类型读写全部键值对，供备份用） |
+| `core/settings/build.gradle.kts` | 新增依赖 `:core:auth`（BackupManager 需读取 AuthStore 账号登录态） |
+| `feature/settings/.../SettingsScreen.kt` | home 列表在「恢复默认设置」卡片前插入「备份与恢复」卡片项 |
+| `feature/settings/build.gradle.kts` | 新增依赖 `material-icons-extended`（备份图标）、`androidx.activity.compose`（SAF 文件选择器） |
+
+### 备份文件格式（JSON）
+```
+{
+  "version": 1,
+  "export_time": 1765012345678,
+  "settings": { "<key>": {"type": "boolean|int|long|float|string", "value": "..."} },
+  "auth": [ { "mid": ..., "access_token": ..., "refresh_token": ..., "cookies": [...] } ]
+}
+```
+
+### 上游合并注意
+- 全部改动标注了 `// 二改新增` 注释，冲突时优先保留本仓库改动
+- `SettingStore` 新增的 `readAllRaw`/`writeAllRaw` 是二改独有，上游若也改 `AppPrefs.kt` 的 `resetAllSettings` 附近需对比
+- `core/settings` 新增了 `:core:auth` 依赖（auth 不反向依赖 settings，无循环），上游若调整 settings 模块依赖需留意
+- `BackupSettingsCard` / `BackupViewModel` 是全新文件，无冲突风险
+- 设置页新增了 `material-icons-extended` 和 `activity-compose` 依赖，上游若也引入这两个依赖可能重复声明
+

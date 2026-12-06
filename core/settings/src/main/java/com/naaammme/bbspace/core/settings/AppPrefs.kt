@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.naaammme.bbspace.core.common.log.Logger
@@ -174,6 +175,46 @@ class SettingStore @Inject constructor(
                 prefs.asMap().keys.filter { it.name != INTEREST_DONE_KEY }.forEach { prefs.remove(it) }
             }
         }
+    }
+
+    // 二改新增：读取全部原始键值对（供备份导出用），返回 键名 -> (类型, 值字符串)
+    internal suspend fun readAllRaw(): Map<String, Pair<String, String>> =
+        dataStore.data.first().asMap().mapNotNull { (key, value) ->
+            val type = when (value) {
+                is Boolean -> "boolean"
+                is Int -> "int"
+                is Long -> "long"
+                is Float -> "float"
+                is String -> "string"
+                else -> return@mapNotNull null // Set 等类型暂不支持备份
+            }
+            key.name to (type to value.toString())
+        }.toMap()
+
+    // 二改新增：按 (类型, 值字符串) 批量写入原始键值对（供备份导入用）
+    internal suspend fun writeAllRaw(entries: Map<String, Pair<String, String>>): Int {
+        var count = 0
+        withContext(NonCancellable) {
+            dataStore.edit { prefs ->
+                entries.forEach { (name, typeValue) ->
+                    val (type, raw) = typeValue
+                    try {
+                        when (type) {
+                            "boolean" -> prefs[booleanPreferencesKey(name)] = raw.toBooleanStrict()
+                            "int" -> prefs[intPreferencesKey(name)] = raw.toInt()
+                            "long" -> prefs[longPreferencesKey(name)] = raw.toLong()
+                            "float" -> prefs[floatPreferencesKey(name)] = raw.toFloat()
+                            "string" -> prefs[stringPreferencesKey(name)] = raw
+                            else -> return@forEach
+                        }
+                        count++
+                    } catch (e: Exception) {
+                        Logger.w("SettingStore") { "备份恢复单项失败 key=$name: ${e.message}" }
+                    }
+                }
+            }
+        }
+        return count
     }
 
     private fun <T> createSetting(

@@ -203,6 +203,10 @@ fun SettingsScreen(
                 item(key = "home_group") {
                     SettingsHomeGroup(items = homeItems)
                 }
+                // 二改新增：备份与恢复入口卡片
+                item(key = "backup_card") {
+                    BackupSettingsCard()
+                }
                 item(key = "reset_card") {
                     Card(
                         onClick = { showResetDialog = true },

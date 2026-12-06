@@ -24,6 +24,8 @@ dependencies {
     api(project(":core:model"))
 
     implementation(project(":core:common"))
+    // 二改新增：备份功能需要读取账号登录态（AuthStore）
+    implementation(project(":core:auth"))
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
