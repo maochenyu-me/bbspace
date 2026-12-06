@@ -20,6 +20,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -44,6 +48,11 @@ fun HotSearchPanel(
     onSearch: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    // 二改：默认显示 HOT_PREVIEW_COUNT 个词条，点击展开后显示全部
+    val displayItems = if (showAll) items else items.take(HOT_PREVIEW_COUNT)
+    val hasMore = items.size > HOT_PREVIEW_COUNT
+
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -101,8 +110,8 @@ fun HotSearchPanel(
                 )
             }
             else -> {
-                // 双列网格，按行拆分
-                items.chunked(HOT_COLUMNS).forEach { rowItems ->
+                // 二改：按折叠状态显示词条，双列网格
+                displayItems.chunked(HOT_COLUMNS).forEach { rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -118,6 +127,24 @@ fun HotSearchPanel(
                         repeat(HOT_COLUMNS - rowItems.size) {
                             Spacer(modifier = Modifier.weight(1f))
                         }
+                    }
+                }
+
+                // 二改：超过默认数量时展示展开/收起按钮
+                if (hasMore) {
+                    val remaining = items.size - HOT_PREVIEW_COUNT
+                    Surface(
+                        onClick = { showAll = !showAll },
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) {
+                        Text(
+                            text = if (showAll) "收起" else "展开全部 ($remaining)",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }
@@ -192,3 +219,4 @@ private fun HotBadge(
 
 private const val HOT_COLUMNS = 2
 private const val HOT_TOP_BADGE = 3
+private const val HOT_PREVIEW_COUNT = 10

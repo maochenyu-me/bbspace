@@ -1,5 +1,6 @@
 package com.naaammme.bbspace.feature.search.hot
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,7 +55,12 @@ fun HotSearchRankingScreen(
         viewModel.load()
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            // 二改：给榜单页加上背景色，避免透明背景导致下层页面透出
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         TopAppBar(
             title = { Text("热搜榜单") },
             navigationIcon = {
