@@ -210,6 +210,9 @@ class AuthStore @Inject constructor(
         return result
     }
 
+    // 二改新增：导出单个凭证为 JSON（供备份旧格式兜底恢复登录态用）
+    fun exportCredentialJson(credential: LoginCredential): String = credentialToJson(credential)
+
     // 二改新增：导出当前登录态（供设置备份用），含游客模式标记与当前凭证；未登录且非游客返回仅含游客标记的对象
     fun exportCurrentAuth(): String {
         val obj = JSONObject()

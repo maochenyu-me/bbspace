@@ -87,6 +87,20 @@ class BackupManager @Inject constructor(
             // 先恢复账号列表，再恢复"当前登录的是谁"，保证登录态同步
             val currentAuth = root.optString(KEY_CURRENT_AUTH)
             authStore.importCurrentAuth(currentAuth.ifEmpty { null })
+            // 二改兼容：旧格式备份无 current_auth 字段时，用账号列表第一个账号兜底恢复登录态
+            // （旧 APK 导出的备份只有 auth 数组、没有 current_auth，否则导入后无法登录）
+            if (!root.has(KEY_CURRENT_AUTH) && result.accountsRestored > 0) {
+                val fallback = authStore.getAllAccounts().firstOrNull()
+                if (fallback != null && authStore.mid == 0L) {
+                    authStore.importCurrentAuth(
+                        JSONObject().apply {
+                            put("guest_mode", false)
+                            put("current", JSONObject(authStore.exportCredentialJson(fallback)))
+                        }.toString()
+                    )
+                    Logger.i(TAG) { "旧格式备份：已用账号 ${fallback.mid} 兜底恢复当前登录态" }
+                }
+            }
             // 二改诊断：导入后回读磁盘，确认登录态是否真正落盘
             val restoredMid = authStore.mid
             val restoredToken = authStore.accessToken.isNotEmpty()
