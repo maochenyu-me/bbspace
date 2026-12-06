@@ -3,6 +3,7 @@ package com.naaammme.bbspace.feature.search.history
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -76,109 +77,95 @@ fun SearchHistoryPanel(
         )
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+    // 二改：改用 Column 而非 LazyColumn，避免嵌套在外层滚动容器（搜索页空白态 LazyColumn）中
+    // 收到无限高度约束导致崩溃。面板内容量固定，无需懒加载。
+    Column(
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item(
-            key = "header",
-            contentType = "header"
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "搜索历史",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // 搜索历史记录开关（Check=记录中，Close=已关闭）
-                    IconButton(onClick = { onToggleRecord(!recordEnabled) }) {
-                        Icon(
-                            imageVector = if (recordEnabled) Icons.Filled.Check else Icons.Filled.Close,
-                            contentDescription = if (recordEnabled) "关闭搜索记录" else "开启搜索记录",
-                            tint = if (recordEnabled) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    // 排序切换（Refresh 图标，文字展示当前排序）
-                    IconButton(onClick = onToggleOrder) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = "切换排序方式"
-                        )
-                    }
-                    // 清空全部历史
-                    if (histories.isNotEmpty()) {
-                        IconButton(onClick = { showClearDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Filled.Delete,
-                                contentDescription = "清空历史"
-                            )
-                        }
-                    }
-                    Text(
-                        text = when (order) {
-                            SearchHistoryOrder.TIME -> "最新"
-                            SearchHistoryOrder.HOT -> "最热"
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(end = 4.dp)
+            Text(
+                text = "搜索历史",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // 搜索历史记录开关（Check=记录中，Close=已关闭）
+                IconButton(onClick = { onToggleRecord(!recordEnabled) }) {
+                    Icon(
+                        imageVector = if (recordEnabled) Icons.Filled.Check else Icons.Filled.Close,
+                        contentDescription = if (recordEnabled) "关闭搜索记录" else "开启搜索记录",
+                        tint = if (recordEnabled) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                // 排序切换（Refresh 图标，文字展示当前排序）
+                IconButton(onClick = onToggleOrder) {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = "切换排序方式"
+                    )
+                }
+                // 清空全部历史
+                if (histories.isNotEmpty()) {
+                    IconButton(onClick = { showClearDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Filled.Delete,
+                            contentDescription = "清空历史"
+                        )
+                    }
+                }
+                Text(
+                    text = when (order) {
+                        SearchHistoryOrder.TIME -> "最新"
+                        SearchHistoryOrder.HOT -> "最热"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 4.dp)
+                )
             }
         }
 
         if (!recordEnabled) {
-            item(
-                key = "record_off_tip",
-                contentType = "tip"
-            ) {
-                Text(
-                    text = "搜索记录已关闭，新搜索不会保存",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                )
-            }
+            Text(
+                text = "搜索记录已关闭，新搜索不会保存",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
         }
 
-        item(
-            key = "chips",
-            contentType = "chips"
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                visible.forEachIndexed { index, item ->
-                    SearchHistoryChip(
-                        text = item,
-                        featured = index == 0,
-                        onClick = { onSearch(item) },
-                        onLongClick = { onDelete(item) }
-                    )
-                }
+            visible.forEachIndexed { index, item ->
+                SearchHistoryChip(
+                    text = item,
+                    featured = index == 0,
+                    onClick = { onSearch(item) },
+                    onLongClick = { onDelete(item) }
+                )
+            }
 
-                if (hasMore) {
-                    val remaining = histories.size - displayCap
-                    Surface(
-                        onClick = { displayCap += DISPLAY_STEP },
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow
-                    ) {
-                        Text(
-                            text = "展开更多 ($remaining)",
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
+            if (hasMore) {
+                val remaining = histories.size - displayCap
+                Surface(
+                    onClick = { displayCap += DISPLAY_STEP },
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    Text(
+                        text = "展开更多 ($remaining)",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
