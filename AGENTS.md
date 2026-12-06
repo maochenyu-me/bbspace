@@ -217,19 +217,41 @@ plugins {
 
 ## 常用命令
 
+> ⚠️ **验证代码能不能编译，不要用 `assembleDebug`**（包含打包+R8混淆+lint，十来分钟，对验证编译毫无必要）。用下面的分层命令。
+
+### 编译验证（agent 默认用这个）
+
 ```bash
-# 构建（首次运行慢，正常）
-./gradlew assembleDebug
+# 改哪个模块就验哪个模块（最快，只编译该模块 Kotlin，跳过打包/混淆/lint）
+bash .workbuddy/verify.sh :feature:video
+bash .workbuddy/verify.sh :core:video
 
-# 按架构构建（项目启用了 abi splits）
-./gradlew assembleDebug            # 自动产出 arm64-v8a / armeabi-v7a 两个 APK
+# 改了业务逻辑要确认测试（编译 + 该模块单元测试）
+bash .workbuddy/verify.sh :core:video --test
 
-# JVM 单元测试（CI 用的就是这个）
-./gradlew testDebugUnitTest
+# 改了跨模块公共代码，验证整个 app 编译链（不出 APK）
+bash .workbuddy/verify.sh
 
-# 特定模块测试
-./gradlew :infra:network-grpc:testDebugUnitTest
+# 全量编译验证（最慢，一般不用）
+bash .workbuddy/verify.sh --all
+```
 
+**实测**：`verify.sh :core:model` 约 34s；对比完整 `assembleDebug` 十几分钟。
+**关键**：`verify.sh` 默认 `--no-daemon`，避开和后台 `build.sh` 抢缓存锁（否则会报 `fileHashes.lock 拒绝访问`）。
+
+### 打包（只有「要装到手机」才用）
+
+```bash
+# 构建 APK（arm64 单架构 + release，签名）
+bash .workbuddy/build.sh --arm64 --release
+
+# 其它选项：--debug / --armv7 / --abi <列表> / --install / --clean / --no-parallel
+# 本地网络拉不动依赖时，改用 CI：gh workflow run build-fork.yml --ref app -f abi=arm64-v8a -f build_type=release
+```
+
+### 其它
+
+```bash
 # 静态检查
 ./gradlew lint
 
@@ -267,6 +289,11 @@ plugins {
 
 ## 给 Agent 的行为约定
 
+- **改完代码的验证方式**（最重要，详见「常用命令」）：
+  - 默认 `bash .workbuddy/verify.sh :模块名` — 只编译该模块 Kotlin，几秒到几十秒
+  - 改业务逻辑加 `--test` — 顺带跑单元测试
+  - **禁止**把 `assembleDebug` 当「编译验证」用 — 那是打包，慢十倍且对验证编译没意义
+  - 只有「要装到手机/出 APK」才用 `build.sh`
 - **改动前先读**：涉及哪个模块就先读那个模块已有的代码，遵循现有风格
 - **最小改动**：不做无关重构，一次改动只解决一个问题
 - **测试优先**：新增业务逻辑先写测试（参考 superpowers TDD 流程）
