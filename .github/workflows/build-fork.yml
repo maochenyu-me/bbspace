@@ -26,9 +26,18 @@ on:
         type: string
         required: false
         default: '1.0.0'
+      publish_release:
+        description: '构建后发布到 GitHub Releases'
+        type: boolean
+        required: false
+        default: false
+      release_notes:
+        description: '更新日志（留空则用触发时的提交信息）'
+        type: string
+        required: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -154,6 +163,34 @@ jobs:
           path: out/release/*.apk
           if-no-files-found: error
 
+      # ── 发布到 GitHub Releases ──
+      - name: Prepare release notes
+        if: github.event.inputs.publish_release == 'true' && (github.event.inputs.build_type == 'release' || github.event.inputs.build_type == 'both')
+        id: notes
+        env:
+          MANUAL_NOTES: ${{ github.event.inputs.release_notes }}
+        run: |
+          {
+            echo "body<<EOF"
+            if [ -n "$MANUAL_NOTES" ]; then
+              printf '%s\n' "$MANUAL_NOTES"
+            else
+              git log -1 --pretty=format:"%s%n%n%b"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        if: github.event.inputs.publish_release == 'true' && (github.event.inputs.build_type == 'release' || github.event.inputs.build_type == 'both')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.name }}
+          name: BBSpace Fork v${{ steps.ver.outputs.name }}
+          body: ${{ steps.notes.outputs.body }}
+          files: out/release/*.apk
+          draft: false
+          prerelease: false
+
       - name: Summary
         run: |
           {
@@ -169,4 +206,8 @@ jobs:
             fi
             echo ""
             echo "在本次运行页面底部的 **Artifacts** 区下载 APK。"
+            if [ "${{ github.event.inputs.publish_release }}" = "true" ] && [ "${{ github.event.inputs.build_type }}" != "debug" ]; then
+              echo ""
+              echo "已发布到 GitHub Releases: [v${{ steps.ver.outputs.name }}](https://github.com/${{ github.repository }}/releases/tag/v${{ steps.ver.outputs.name }})"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
