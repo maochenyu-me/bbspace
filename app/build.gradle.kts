@@ -84,7 +84,7 @@ android {
         }
 
         release {
-            // 区别于官方包，避免与上游 naaammme/bbspace 签名冲突无法覆盖安装
+            // 区别于原始项目包名，避免签名冲突无法覆盖安装
             applicationIdSuffix = ".fork"
             isMinifyEnabled = true
             isShrinkResources = true
