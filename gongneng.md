@@ -8,10 +8,10 @@
 ## 搜索页热搜 + 搜索历史增强（feat/search-hot-search，2026-12-06）
 
 ### 功能说明
-- **大家都在搜**：搜索页空白态顶部展示 B 站热搜，双列网格 + 徽标（前三名"热"），默认显示 10 个，点击「展开全部」显示剩余，点击词条直接搜索
-- **热搜操作**：标题行提供「完整榜单」入口（箭头）、刷新（Refresh）、关闭热搜开关（Close）
+- **大家都在搜**：搜索页空白态顶部展示 B 站热搜，双列网格 + 徽标（前三名"热"），固定显示 10 个，完整列表走「完整榜单」独立页，点击词条直接搜索
+- **热搜操作**：标题行提供「完整榜单」入口（右箭头）、刷新（Refresh）、显示/隐藏开关（眼睛图标 `Outlined.Visibility/VisibilityOff`，关闭后隐藏词条但保留面板，随时可恢复）
 - **完整榜单页**：独立路由页，按排名展示（前三名彩色高亮），带刷新，点击词条跳到搜索结果页
-- **搜索历史增强**：新增「记录开关」（Check/Close 切换，关闭后新搜索不写入历史，已有记录保留）、「清空」按钮（带确认弹窗）、排序切换（最新/最热）
+- **搜索历史增强**：新增「记录开关」（眼睛图标切换，关闭后新搜索不写入历史，已有记录保留）、「清空」按钮（带确认弹窗）、排序切换（最新/最热）
 
 ### 数据来源
 - 热搜接口：`https://api.bilibili.com/main/hotword?limit=30`（公开接口，无需 WBI 签名）
@@ -43,9 +43,10 @@
 ### 上游合并注意
 - 这些改动全部标注了 `// 二改新增` 或 `// 二改` 注释，合并冲突时优先保留本仓库改动
 - `SearchHistoryPanel` / `SearchScreen` / `SearchViewModel` 签名有变更，若上游也改了这几个文件需仔细对比
-- `material-icons-core` 不含 `Visibility`/`DeleteSweep`/`SortByAlpha` 等扩展图标，本项目用 core 内的基础图标（Check/Close/Delete/Refresh）替代
+- **已引入 `material-icons-extended` 依赖**（`libs.versions.toml` + `feature/search/build.gradle.kts`），用于热搜/搜索历史的眼睛图标（`Outlined.Visibility/VisibilityOff`）。R8 会按需裁剪，APK 增量可忽略。若上游也加了此依赖可能冲突
 - **热搜接口返回的 `list` 在顶层，不在 `data.list`**（2026-12-06 修复）。若换成 WBI `search/square` 则 `list` 在 `data.trending.list`，需重新解析
 - **hotword 接口无 `name_type` 字段**，所以徽标只有前三名"热"标，没有"梗""新""爆"等区分。完整徽标需要换 WBI `search/square` 接口并实现 WBI 签名（暂未做）
+- `SearchHistoryPanel` 内部用 `Column` 而非 `LazyColumn`（避免嵌套在搜索页外层 `LazyColumn` 中收到无限高度约束崩溃）
 
 ---
 
