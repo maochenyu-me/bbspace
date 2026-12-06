@@ -207,24 +207,24 @@ fun SearchScreen(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        if (hotSearchEnabled) {
-                            item(
-                                key = "hot_search",
-                                contentType = "hot_search"
-                            ) {
-                                HotSearchPanel(
-                                    items = hotSearchList,
-                                    isLoading = hotSearchLoading,
-                                    error = hotSearchError,
-                                    onRefresh = viewModel::loadHotSearch,
-                                    onOpenRanking = onOpenRanking,
-                                    onToggle = { viewModel.toggleHotSearch(false) },
-                                    onSearch = { keyword ->
-                                        keyboard?.hide()
-                                        viewModel.submitSearch(keyword)
-                                    }
-                                )
-                            }
+                        // 二改：热搜面板始终显示，关闭只是隐藏词条，保留面板便于恢复
+                        item(
+                            key = "hot_search",
+                            contentType = "hot_search"
+                        ) {
+                            HotSearchPanel(
+                                items = hotSearchList,
+                                isLoading = hotSearchLoading,
+                                error = hotSearchError,
+                                hotSearchEnabled = hotSearchEnabled,
+                                onRefresh = viewModel::loadHotSearch,
+                                onOpenRanking = onOpenRanking,
+                                onToggle = viewModel::toggleHotSearch,
+                                onSearch = { keyword ->
+                                    keyboard?.hide()
+                                    viewModel.submitSearch(keyword)
+                                }
+                            )
                         }
 
                         if (histories.isNotEmpty()) {

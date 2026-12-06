@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
@@ -30,17 +31,19 @@ import com.naaammme.bbspace.core.model.HotSearchItem
 /**
  * 搜索页「大家都在搜」热搜面板
  *
- * 标题行提供：完整榜单入口、刷新、显示/隐藏开关
- * 词条双列网格展示，点击词条直接发起搜索
+ * 面板始终显示；[hotSearchEnabled] 为 false 时只隐藏词条列表，
+ * 保留标题行 + 显示/隐藏切换按钮（眼睛图标），随时可恢复。
+ * 标题行另提供：完整榜单入口、刷新。
  */
 @Composable
 fun HotSearchPanel(
     items: List<HotSearchItem>,
     isLoading: Boolean,
     error: String?,
+    hotSearchEnabled: Boolean,
     onRefresh: () -> Unit,
     onOpenRanking: () -> Unit,
-    onToggle: () -> Unit,
+    onToggle: (Boolean) -> Unit,
     onSearch: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -76,17 +79,27 @@ fun HotSearchPanel(
                         )
                     }
                 }
-                // 关闭热搜开关
-                IconButton(onClick = onToggle) {
+                // 显示/隐藏热搜开关（关闭后保留面板，随时可恢复）
+                IconButton(onClick = { onToggle(!hotSearchEnabled) }) {
                     Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "关闭热搜"
+                        imageVector = if (hotSearchEnabled) Icons.Filled.Close else Icons.Filled.Check,
+                        contentDescription = if (hotSearchEnabled) "隐藏热搜" else "显示热搜",
+                        tint = if (hotSearchEnabled) MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.primary
                     )
                 }
             }
         }
 
         when {
+            !hotSearchEnabled -> {
+                Text(
+                    text = "已隐藏大家都在搜",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            }
             error != null && items.isEmpty() -> {
                 Text(
                     text = error,
