@@ -14,10 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -93,13 +93,11 @@ fun SearchHistoryPanel(
                 style = MaterialTheme.typography.titleMedium
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // 搜索历史记录开关（Check=记录中，Close=已关闭）
+                // 搜索历史记录开关（眼睛图标：Visibility=记录中，VisibilityOff=已关闭）
                 IconButton(onClick = { onToggleRecord(!recordEnabled) }) {
                     Icon(
-                        imageVector = if (recordEnabled) Icons.Filled.Check else Icons.Filled.Close,
-                        contentDescription = if (recordEnabled) "关闭搜索记录" else "开启搜索记录",
-                        tint = if (recordEnabled) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        imageVector = if (recordEnabled) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                        contentDescription = if (recordEnabled) "关闭搜索记录" else "开启搜索记录"
                     )
                 }
                 // 排序切换（Refresh 图标，文字展示当前排序）

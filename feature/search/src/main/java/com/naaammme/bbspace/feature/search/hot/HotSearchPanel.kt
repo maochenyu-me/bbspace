@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -82,10 +82,8 @@ fun HotSearchPanel(
                 // 显示/隐藏热搜开关（关闭后保留面板，随时可恢复）
                 IconButton(onClick = { onToggle(!hotSearchEnabled) }) {
                     Icon(
-                        imageVector = if (hotSearchEnabled) Icons.Filled.Close else Icons.Filled.Check,
-                        contentDescription = if (hotSearchEnabled) "隐藏热搜" else "显示热搜",
-                        tint = if (hotSearchEnabled) MaterialTheme.colorScheme.onSurfaceVariant
-                        else MaterialTheme.colorScheme.primary
+                        imageVector = if (hotSearchEnabled) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = if (hotSearchEnabled) "隐藏热搜" else "显示热搜"
                     )
                 }
             }

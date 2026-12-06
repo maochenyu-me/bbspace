@@ -38,6 +38,8 @@ dependencies {
 
     implementation(platform(libs.androidx.compose.bom))
     api(libs.androidx.compose.material.icons.core)
+    // 二改：热搜/搜索历史开关需要 Visibility 等扩展图标（core 里没有），R8 会按需裁剪
+    implementation(libs.androidx.compose.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     implementation(libs.androidx.lifecycle.viewmodel.compose)
