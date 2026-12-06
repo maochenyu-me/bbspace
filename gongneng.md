@@ -44,3 +44,23 @@
 - 这些改动全部标注了 `// 二改新增` 或 `// 二改` 注释，合并冲突时优先保留本仓库改动
 - `SearchHistoryPanel` / `SearchScreen` / `SearchViewModel` 签名有变更，若上游也改了这几个文件需仔细对比
 - `material-icons-core` 不含 `Visibility`/`DeleteSweep`/`SortByAlpha` 等扩展图标，本项目用 core 内的基础图标（Check/Close/Delete/Refresh）替代
+
+---
+
+## 视频自动播放开关（feat/video-autoplay-setting，2026-12-06）
+
+### 功能说明
+- 播放器「更多 → 播放设置」里新增「自动播放」开关，控制打开视频是否自动起播
+- 关闭后：打开视频、自动连播切下一集都停在暂停状态，需手动点播放
+- DataStore 持久化，与其他播放设置一致；默认开启（保持现有自动播行为）
+
+### 修改文件
+| 文件 | 改动 |
+|------|------|
+| `core/settings/.../AppPrefs.kt` | `PlaybackPrefs` 新增 `autoPlay` 布尔项（DataStore 持久化，默认 `true`） |
+| `core/video/.../VideoPlaybackController.kt` | `openVideo` / `switchTo` / 错误恢复 三处 `nextPlayWhenReady` 从硬编码 `true` 改为读 `playbackPrefs.autoPlay.current`；`play()` 用户主动点播保持 `true` |
+| `feature/video/.../player/VideoPlaybackSheet.kt` | 播放设置 `switches` 列表新增「自动播放」开关项 |
+
+### 上游合并注意
+- `VideoPlaybackController` 的 `openVideo` / `switchTo` / catch 块内 `nextPlayWhenReady = ...` 赋值行是二改点，上游若改动这三处需重点对比
+- `PlaybackPrefs` 与 `PlaybackSettingsSection` 的 switches 列表是高频追加区，冲突概率中等

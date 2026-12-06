@@ -136,8 +136,10 @@ class SearchRepository @Inject constructor(
         }
 
     private fun parseHotSearch(json: JSONObject): List<HotSearchItem> {
-        val data = json.optJSONObject("data") ?: return emptyList()
-        val list = data.optJSONArray("list") ?: return emptyList()
+        // hotword 接口的 list 字段直接在顶层，兼容部分版本包一层 data 的写法
+        val list = json.optJSONArray("list")
+            ?: json.optJSONObject("data")?.optJSONArray("list")
+            ?: return emptyList()
         return parseHotList(list)
     }
 
