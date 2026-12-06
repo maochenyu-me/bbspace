@@ -13,14 +13,16 @@ import com.naaammme.bbspace.core.settings.Setting
 internal fun SettingSwitch(
     title: String,
     setting: Setting<Boolean>,
-    subtitle: String? = null
+    subtitle: String? = null,
+    enabled: Boolean = true
 ) {
     val (checked, setValue) = setting.flow.bindSetting(setting.current, setting::commit)
     SettingSwitchCard(
         title = title,
         subtitle = subtitle,
         checked = checked,
-        onCheckedChange = setValue
+        onCheckedChange = setValue,
+        enabled = enabled
     )
 }
 

@@ -56,6 +56,9 @@ fun LiveScreen(
     val roomPanel by viewModel.roomPanel.collectAsStateWithLifecycle()
     val player by viewModel.player.collectAsStateWithLifecycle()
     val autoRotateFullscreen by viewModel.autoRotateFullscreen.collectAsStateWithLifecycle()
+    // 二改新增：中部滑动切换全屏开关 + 方向反转
+    val centerSwipeFullscreenEnabled by viewModel.centerSwipeFullscreenEnabled.collectAsStateWithLifecycle()
+    val fullscreenSwipeReverse by viewModel.fullscreenSwipeReverse.collectAsStateWithLifecycle()
     val danmakuConfig by viewModel.danmakuConfig.collectAsStateWithLifecycle()
     val owner = LocalLifecycleOwner.current
     val act = LocalActivity.current
@@ -170,6 +173,9 @@ fun LiveScreen(
                     onTogglePlay = viewModel::togglePlayPause,
                     onToggleDanmaku = viewModel::setDanmakuEnabled,
                     onRetry = viewModel::retry,
+                    // 二改新增：中部滑动切换全屏
+                    centerSwipeFullscreenEnabled = centerSwipeFullscreenEnabled,
+                    fullscreenSwipeReverse = fullscreenSwipeReverse,
                     onSwitchQuality = viewModel::switchQuality,
                     danmakuConfig = danmakuConfig,
                     modifier = when {

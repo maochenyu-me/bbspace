@@ -52,6 +52,7 @@ import com.naaammme.bbspace.core.designsystem.component.SettingSwitchCard
 import com.naaammme.bbspace.infra.player.danmaku.DanmakuLayer
 import com.naaammme.bbspace.infra.player.danmaku.rememberDanmakuOverlayState
 import com.naaammme.bbspace.infra.player.pinchVideoZoom
+import com.naaammme.bbspace.infra.player.centerSwipeFullscreenGesture
 import com.naaammme.bbspace.infra.player.rememberVideoContentFrame
 import com.naaammme.bbspace.infra.player.rememberVideoZoomState
 import com.naaammme.bbspace.infra.player.resetVideoZoomOnSizeChanged
@@ -77,6 +78,9 @@ internal fun DownloadPlayerPane(
     val danmakuConfig by viewModel.danmakuConfig.collectAsStateWithLifecycle()
     val backgroundPlayback by viewModel.backgroundPlayback.collectAsStateWithLifecycle()
     val danmakuState by viewModel.danmakuState.collectAsStateWithLifecycle()
+    // 二改新增：中部滑动切换全屏开关 + 方向反转
+    val centerSwipeFullscreenEnabled by viewModel.centerSwipeFullscreenEnabled.collectAsStateWithLifecycle()
+    val fullscreenSwipeReverse by viewModel.fullscreenSwipeReverse.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val tapSource = remember { MutableInteractionSource() }
@@ -154,6 +158,13 @@ internal fun DownloadPlayerPane(
             modifier = Modifier
                 .fillMaxSize()
                 .pinchVideoZoom(zoomState)
+                // 二改新增：画面中部竖向滑动切换全屏
+                .centerSwipeFullscreenGesture(
+                    enabled = centerSwipeFullscreenEnabled,
+                    isFullscreen = isFull,
+                    reverse = fullscreenSwipeReverse,
+                    onToggleFullscreen = onToggleFull
+                )
                 .clickable(
                     interactionSource = tapSource,
                     indication = null

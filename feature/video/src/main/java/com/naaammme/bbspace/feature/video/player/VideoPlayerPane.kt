@@ -100,6 +100,9 @@ internal fun VideoPlayerPane(
     val danmakuConfig by viewModel.danmakuConfig.collectAsStateWithLifecycle()
     val gestureSpeed by viewModel.gestureSpeed.collectAsStateWithLifecycle()
     val doubleTapSeekSec by viewModel.doubleTapSeekSec.collectAsStateWithLifecycle()
+    // 二改新增：收集中部滑动切换全屏开关与方向反转
+    val centerSwipeFullscreenEnabled by viewModel.centerSwipeFullscreenEnabled.collectAsStateWithLifecycle()
+    val fullscreenSwipeReverse by viewModel.fullscreenSwipeReverse.collectAsStateWithLifecycle()
     var activeDialog by remember { mutableStateOf<PlayerDialog?>(null) }
     var showPlaybackSheet by remember { mutableStateOf(false) }
     var showCtrl by remember { mutableStateOf(false) }
@@ -206,6 +209,9 @@ internal fun VideoPlayerPane(
             gestureSpeed = gestureSpeed,
             doubleTapSeekSec = doubleTapSeekSec,
             isFull = isFull,
+            // 二改新增：中部滑动切换全屏开关与方向反转
+            centerSwipeFullscreenEnabled = centerSwipeFullscreenEnabled,
+            fullscreenSwipeReverse = fullscreenSwipeReverse,
             zoomState = zoomState,
             showCtrl = showCtrl,
             activeDialog = activeDialog,
@@ -418,6 +424,9 @@ private fun VideoPlayerOverlay(
     gestureSpeed: Float,
     doubleTapSeekSec: Int,
     isFull: Boolean,
+    // 二改新增：中部滑动切换全屏开关与方向反转
+    centerSwipeFullscreenEnabled: Boolean,
+    fullscreenSwipeReverse: Boolean,
     zoomState: VideoZoomState?,
     showCtrl: Boolean,
     activeDialog: PlayerDialog?,
@@ -537,7 +546,12 @@ private fun VideoPlayerOverlay(
                             ?: progress.durationMs.takeIf { it > 0L }
                             ?: state.playbackSource?.durationMs?.coerceAtLeast(0L)
                             ?: 0L
-                    }
+                    },
+                    // 二改新增：接入中部滑动切换全屏
+                    centerSwipeFullscreenEnabled = centerSwipeFullscreenEnabled,
+                    fullscreenSwipeReverse = fullscreenSwipeReverse,
+                    isFullscreen = isFull,
+                    onToggleFullscreen = onToggleFull
                 )
         )
 

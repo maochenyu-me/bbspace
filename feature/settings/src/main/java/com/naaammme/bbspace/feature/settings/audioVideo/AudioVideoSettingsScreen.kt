@@ -43,6 +43,10 @@ fun AudioVideoSettingsScreen(
     prefs: PlaybackPrefs
 ) {
     val mode by prefs.sponsorBlockMode.flow.collectAsStateWithLifecycle(prefs.sponsorBlockMode.current)
+    // 二改新增：中部滑动全屏主开关状态，控制方向反转项是否可用
+    val swipeFullscreenEnabled by prefs.centerSwipeFullscreenEnabled.flow.collectAsStateWithLifecycle(
+        prefs.centerSwipeFullscreenEnabled.current
+    )
     SettingsPageScaffold(title = "音视频设置", onBack = onBack) {
         item(key = "header_quality") {
             SettingSectionHeader("画质")
@@ -128,6 +132,25 @@ fun AudioVideoSettingsScreen(
                 title = "免登录看1080p",
                 subtitle = "打开就算不登录也能看1080p喵",
                 setting = prefs.enableWebPlayback
+            )
+        }
+        // 二改新增：中部滑动切换全屏开关 + 方向反转（默认关闭）
+        item(key = "header_gesture") {
+            SettingSectionHeader("手势")
+        }
+        item(key = "center_swipe_fullscreen") {
+            SettingSwitch(
+                title = "中部滑动切换全屏",
+                subtitle = "在画面中部竖向滑动进入/退出全屏，适配直播与下载视频",
+                setting = prefs.centerSwipeFullscreenEnabled
+            )
+        }
+        item(key = "fullscreen_swipe_reverse") {
+            SettingSwitch(
+                title = "全屏滑动手势方向反转",
+                subtitle = "开启后：下滑进全屏、上滑退全屏（默认上滑进全屏、下滑退全屏）",
+                setting = prefs.fullscreenSwipeReverse,
+                enabled = swipeFullscreenEnabled
             )
         }
     }
