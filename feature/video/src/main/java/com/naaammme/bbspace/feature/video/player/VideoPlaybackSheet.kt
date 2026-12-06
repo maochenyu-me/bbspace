@@ -367,7 +367,8 @@ private fun PlaybackSettingsSection(
             Triple("播放行为上报", "向服务端上报播放心跳和历史，关闭影响个性化推荐和历史记录", prefs.reportPlayback),
             Triple("软解优先", "优先使用软件解码", prefs.preferSoftwareDecode),
             Triple("解码失败自动回退", "允许切换到低优先级解码器", prefs.decoderFallback),
-            Triple("全屏自动横屏", "点击全屏按钮时自动强制横屏", prefs.autoRotateFullscreen)
+            Triple("全屏自动横屏", "点击全屏按钮时自动强制横屏", prefs.autoRotateFullscreen),
+            Triple("自动播放", "打开视频后自动开始播放，关闭后需手动点播放", prefs.autoPlay)
         )
     }
     switches.forEach { (title, subtitle, setting) ->
