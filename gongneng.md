@@ -44,6 +44,8 @@
 - 这些改动全部标注了 `// 二改新增` 或 `// 二改` 注释，合并冲突时优先保留本仓库改动
 - `SearchHistoryPanel` / `SearchScreen` / `SearchViewModel` 签名有变更，若上游也改了这几个文件需仔细对比
 - `material-icons-core` 不含 `Visibility`/`DeleteSweep`/`SortByAlpha` 等扩展图标，本项目用 core 内的基础图标（Check/Close/Delete/Refresh）替代
+- **热搜接口返回的 `list` 在顶层，不在 `data.list`**（2026-12-06 修复）。若换成 WBI `search/square` 则 `list` 在 `data.trending.list`，需重新解析
+- **hotword 接口无 `name_type` 字段**，所以徽标只有前三名"热"标，没有"梗""新""爆"等区分。完整徽标需要换 WBI `search/square` 接口并实现 WBI 签名（暂未做）
 
 ---
 
