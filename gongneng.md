@@ -91,6 +91,7 @@
 | 文件 | 改动 |
 |------|------|
 | `core/settings/.../AppPrefs.kt` | `SettingStore` 新增 `readAllRaw()` / `writeAllRaw()`（internal，按原始类型读写全部键值对，供备份用） |
+| `core/auth/.../AuthStore.kt` | 二改修复：新增 `exportCurrentAuth()` / `importCurrentAuth()`，备份时同步当前登录态（当前凭证 `mid/access_token/cookies_json` 与账号列表是两组独立键，原逻辑漏了这块导致导入后未登录） |
 | `core/settings/build.gradle.kts` | 新增依赖 `:core:auth`（BackupManager 需读取 AuthStore 账号登录态） |
 | `feature/settings/.../SettingsScreen.kt` | home 列表在「恢复默认设置」卡片前插入「备份与恢复」卡片项 |
 | `feature/settings/build.gradle.kts` | 新增依赖 `material-icons-extended`（备份图标）、`androidx.activity.compose`（SAF 文件选择器） |

@@ -45,6 +45,12 @@ class BackupManager @Inject constructor(
         val authArray = JSONArray(authStore.exportAllAccounts())
         // 当前登录态（现在登录的是谁 / 游客模式）单独导出，导入后才能同步登录状态
         val currentAuth = JSONObject(authStore.exportCurrentAuth())
+        // 二改诊断：导出时打印登录态捕获情况，便于排查"导入后未登录"
+        Logger.i(TAG) {
+            "导出备份：账号数=${authArray.length()}，当前登录态含凭证=${currentAuth.has("current")}，" +
+                "mid=${currentAuth.optJSONObject("current")?.optLong("mid", 0L) ?: 0L}，" +
+                "游客模式=${currentAuth.optBoolean("guest_mode", false)}"
+        }
         JSONObject().apply {
             put(KEY_VERSION, BACKUP_FORMAT_VERSION)
             put(KEY_EXPORT_TIME, System.currentTimeMillis())
@@ -81,6 +87,13 @@ class BackupManager @Inject constructor(
             // 先恢复账号列表，再恢复"当前登录的是谁"，保证登录态同步
             val currentAuth = root.optString(KEY_CURRENT_AUTH)
             authStore.importCurrentAuth(currentAuth.ifEmpty { null })
+            // 二改诊断：导入后回读磁盘，确认登录态是否真正落盘
+            val restoredMid = authStore.mid
+            val restoredToken = authStore.accessToken.isNotEmpty()
+            Logger.i(TAG) {
+                "导入完成：设置=${result.settingsRestored}，账号=${result.accountsRestored}，" +
+                    "回读 mid=$restoredMid，token非空=$restoredToken，游客模式=${authStore.guestMode}"
+            }
         } catch (e: JSONException) {
             Logger.e(TAG, e) { "解析备份文件失败" }
             result.errors.add("备份文件格式错误，无法解析")
