@@ -210,6 +210,34 @@ class AuthStore @Inject constructor(
         return result
     }
 
+    // 二改新增：导出当前登录态（供设置备份用），含游客模式标记与当前凭证；未登录且非游客返回仅含游客标记的对象
+    fun exportCurrentAuth(): String {
+        val obj = JSONObject()
+        obj.put("guest_mode", guestMode)
+        val credential = getSavedCredential()
+        if (credential != null) {
+            obj.put("current", JSONObject(credentialToJson(credential)))
+        }
+        return obj.toString()
+    }
+
+    // 二改新增：恢复当前登录态（供设置备份导入用），在 importAccounts 之后调用以还原"当前登录的是谁"
+    @Synchronized
+    fun importCurrentAuth(json: String?) {
+        if (json.isNullOrEmpty()) return
+        val obj = try {
+            JSONObject(json)
+        } catch (e: JSONException) {
+            return
+        }
+        guestMode = obj.optBoolean("guest_mode", false)
+        val current = obj.optJSONObject("current")
+        if (current != null) {
+            val credential = credentialFromJson(current.toString())
+            if (credential != null) saveCredential(credential)
+        }
+    }
+
     private fun credentialToJson(credential: LoginCredential): String {
         return JSONObject().apply {
             put("mid", credential.mid)

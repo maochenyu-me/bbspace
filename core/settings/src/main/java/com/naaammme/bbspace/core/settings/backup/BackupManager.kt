@@ -28,6 +28,8 @@ class BackupManager @Inject constructor(
         private const val KEY_EXPORT_TIME = "export_time"
         private const val KEY_SETTINGS = "settings"
         private const val KEY_AUTH = "auth"
+        // 二改新增：当前登录态（与账号列表分离，决定"现在登录的是谁"）
+        private const val KEY_CURRENT_AUTH = "current_auth"
 
         // 设置备份时需要跳过的运行时状态键（非用户配置，不参与备份）
         private const val INTEREST_DONE_KEY = "interest_done"
@@ -41,11 +43,14 @@ class BackupManager @Inject constructor(
         val settingsJson = readAllSettings()
         // auth 导出为账号 JSON 数组字符串，原样嵌入保持结构对称
         val authArray = JSONArray(authStore.exportAllAccounts())
+        // 当前登录态（现在登录的是谁 / 游客模式）单独导出，导入后才能同步登录状态
+        val currentAuth = JSONObject(authStore.exportCurrentAuth())
         JSONObject().apply {
             put(KEY_VERSION, BACKUP_FORMAT_VERSION)
             put(KEY_EXPORT_TIME, System.currentTimeMillis())
             put(KEY_SETTINGS, settingsJson)
             put(KEY_AUTH, authArray)
+            put(KEY_CURRENT_AUTH, currentAuth)
         }.toString(2)
     }
 
@@ -67,13 +72,15 @@ class BackupManager @Inject constructor(
                 result.settingsRestored = settingStore.writeAllRaw(entries)
             }
 
-            // 恢复账号登录态（账号数组存于 auth 对象的 accounts 字段）
-            val authObj = root.optJSONObject(KEY_AUTH)
-            val authArray = authObj?.optJSONArray("accounts")
+            // 恢复账号列表（auth 字段即账号数组）+ 当前登录态
+            val authArray = root.optJSONArray(KEY_AUTH)
             if (authArray != null) {
                 val accounts = authStore.importAccounts(authArray.toString())
                 result.accountsRestored = accounts.size
             }
+            // 先恢复账号列表，再恢复"当前登录的是谁"，保证登录态同步
+            val currentAuth = root.optString(KEY_CURRENT_AUTH)
+            authStore.importCurrentAuth(currentAuth.ifEmpty { null })
         } catch (e: JSONException) {
             Logger.e(TAG, e) { "解析备份文件失败" }
             result.errors.add("备份文件格式错误，无法解析")
