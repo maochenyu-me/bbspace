@@ -481,6 +481,9 @@ class FeedPrefs @Inject constructor(
     val teenagersMode = store.boolean("teenagers_mode", false)
     val teenagersAge = store.int("teenagers_age", DEFAULT_TEENAGERS_AGE, range = MIN_TEENAGERS_AGE..MAX_TEENAGERS_AGE)
     val interestDone = store.boolean(INTEREST_DONE_KEY, false)
+    // 二改新增：首页推荐网格列数（竖屏/横屏独立，范围 1-5）
+    val feedGridColumnsPortrait = store.int("feed_grid_columns_portrait", DEFAULT_FEED_GRID_COLUMNS_PORTRAIT, range = MIN_FEED_GRID_COLUMNS..MAX_FEED_GRID_COLUMNS)
+    val feedGridColumnsLandscape = store.int("feed_grid_columns_landscape", DEFAULT_FEED_GRID_COLUMNS_LANDSCAPE, range = MIN_FEED_GRID_COLUMNS..MAX_FEED_GRID_COLUMNS)
 
     suspend fun readRequestSettings(): RequestSettings = store.read {
         RequestSettings(
@@ -504,6 +507,11 @@ class FeedPrefs @Inject constructor(
         const val DEFAULT_TEENAGERS_AGE = 16
         const val MIN_TEENAGERS_AGE = 1
         const val MAX_TEENAGERS_AGE = 17
+        // 二改新增：首页推荐网格列数范围与默认值
+        const val MIN_FEED_GRID_COLUMNS = 1
+        const val MAX_FEED_GRID_COLUMNS = 5
+        const val DEFAULT_FEED_GRID_COLUMNS_PORTRAIT = 2
+        const val DEFAULT_FEED_GRID_COLUMNS_LANDSCAPE = 4
     }
 }
 

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -41,6 +42,9 @@ fun FeedSettingsScreen(
     val prefs = viewModel.feedPrefs
     val hdFeed by viewModel.hdFeed.collectAsStateWithLifecycle()
     val hdFeedAvailable by viewModel.hdFeedAvailable.collectAsStateWithLifecycle()
+    // 二改新增：首页推荐网格列数（竖屏/横屏）
+    val feedGridColumnsPortrait by viewModel.feedGridColumnsPortrait.collectAsStateWithLifecycle()
+    val feedGridColumnsLandscape by viewModel.feedGridColumnsLandscape.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         viewModel.refreshHdFeedAvailable()
     }
@@ -77,6 +81,23 @@ fun FeedSettingsScreen(
             TeenagersModeCard(
                 modeSetting = prefs.teenagersMode,
                 ageSetting = prefs.teenagersAge
+            )
+        }
+        // 二改新增：首页推荐网格列数设置（竖屏/横屏）
+        item(key = "feed_grid_columns_portrait") {
+            FeedGridColumnsCard(
+                title = "竖屏首页推荐列数",
+                subtitle = "竖屏时首页推荐视频每行显示的数量",
+                current = feedGridColumnsPortrait,
+                onSelect = viewModel::updateFeedGridColumnsPortrait
+            )
+        }
+        item(key = "feed_grid_columns_landscape") {
+            FeedGridColumnsCard(
+                title = "横屏首页推荐列数",
+                subtitle = "横屏时首页推荐视频每行显示的数量",
+                current = feedGridColumnsLandscape,
+                onSelect = viewModel::updateFeedGridColumnsLandscape
             )
         }
         item(key = "interest") {
@@ -167,6 +188,41 @@ private fun TeenagersModeCard(
                     inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
                 )
             )
+        }
+    }
+}
+
+// 二改新增：首页推荐网格列数选择卡片，用 FilterChip 提供 1-5 列选项
+@Composable
+private fun FeedGridColumnsCard(
+    title: String,
+    subtitle: String,
+    current: Int,
+    onSelect: (Int) -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (1..5).forEach { columns ->
+                    FilterChip(
+                        selected = columns == current,
+                        onClick = { onSelect(columns) },
+                        label = { Text(columns.toString()) }
+                    )
+                }
+            }
         }
     }
 }

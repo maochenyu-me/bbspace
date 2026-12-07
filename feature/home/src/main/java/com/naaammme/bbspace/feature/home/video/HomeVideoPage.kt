@@ -58,6 +58,7 @@ fun HomeVideoPage(
     errorMessage: String?,
     toastMessage: String,
     dislikedReasons: Map<String, String>,
+    columns: Int,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onDislike: (FeedItem, ThreePointReason) -> Unit,
@@ -90,6 +91,7 @@ fun HomeVideoPage(
         state = gridState,
         errorMessage = errorMessage,
         loadMoreEnabled = hasMore,
+        columns = columns,
         key = { _, item -> item.actionKey() },
         contentType = { _, item -> item.cardType },
         loadingContent = {

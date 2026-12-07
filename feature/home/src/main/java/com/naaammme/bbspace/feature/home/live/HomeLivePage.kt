@@ -37,6 +37,7 @@ import com.naaammme.bbspace.core.navigation.LocalContentNavigator
 @Composable
 fun HomeLivePage(
     isActive: Boolean,
+    columns: Int,
     viewModel: HomeLiveViewModel = hiltViewModel()
 ) {
     val navigator = LocalContentNavigator.current
@@ -54,6 +55,7 @@ fun HomeLivePage(
         modifier = Modifier.fillMaxSize(),
         errorMessage = state.errorMessage,
         loadMoreEnabled = isActive,
+        columns = columns,
         key = { _, item -> item.actionKey() },
         loadingContent = {
             VideoGridCardSkeleton()
