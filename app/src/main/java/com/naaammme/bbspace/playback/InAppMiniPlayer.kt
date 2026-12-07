@@ -42,7 +42,9 @@ internal fun InAppMiniPlayer(
     sessionState: StreamPlaybackSessionState,
     onExpand: () -> Unit,
     onTogglePlay: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    // 二改新增：PiP 模式下按钮常驻显示（PiP 不经过 controls 槽位，需内嵌按钮且首次点按即可点）
+    showControls: Boolean = false
 ) {
     val context = LocalContext.current
     val playerView = remember(context) {
@@ -88,6 +90,14 @@ internal fun InAppMiniPlayer(
                     variant = BiliImageVariant.Banner
                 )
             }
+            // 二改新增：PiP 模式按钮常驻显示，首次点按即可点暂停/关闭，无需先呼出
+            if (showControls) {
+                InAppMiniPlayerControls(
+                    sessionState = sessionState,
+                    onTogglePlay = onTogglePlay,
+                    onClose = onClose
+                )
+            }
         }
     }
 }
@@ -100,9 +110,9 @@ internal fun InAppMiniPlayerControls(
     onTogglePlay: () -> Unit,
     onClose: () -> Unit
 ) {
+    // 二改修复：Row 不占满整层，只让按钮区域可点，空白处仍可点扩大
     Row(
-        modifier = Modifier
-            .fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.Bottom
     ) {

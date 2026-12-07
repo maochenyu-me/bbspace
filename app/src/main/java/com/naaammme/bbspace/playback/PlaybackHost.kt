@@ -88,7 +88,9 @@ fun PlaybackHost(
                     sessionState = sessionState,
                     onExpand = onExpand,
                     onTogglePlay = onTogglePlay,
-                    onClose = onClose
+                    onClose = onClose,
+                    // 二改修复：PiP 模式按钮常驻显示，首次点按即可点暂停/关闭
+                    showControls = true
                 )
             }
         } else {
