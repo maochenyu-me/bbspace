@@ -149,17 +149,43 @@ fun PlaybackHost(
             miniPlayerAvailable &&
             curTarget != null
         ) {
-            DraggableMiniPlayerHost(
-                modifier = modifier
-            ) {
-                InAppMiniPlayer(
-                    player = player,
-                    target = curTarget,
-                    sessionState = sessionState,
-                    onExpand = onExpand,
-                    onTogglePlay = onTogglePlay,
-                    onClose = onClose
-                )
+            // 二改新增：按「新版小窗」开关决定渲染新版（捏合缩放+记忆尺寸）还是原版小窗
+            val useNewMiniPlayer = playbackHostViewModel.newMiniPlayerEnabled.value
+            if (useNewMiniPlayer) {
+                // 新版宿主需跟随视频实际画面比例，直接从 Media3 Player.videoSize 取
+                val playerInstance = player
+                val videoSize = playerInstance?.videoSize
+                val videoAspectRatio = if (videoSize != null && videoSize.width > 0 && videoSize.height > 0) {
+                    videoSize.width.toFloat() / videoSize.height.toFloat()
+                } else {
+                    16f / 9f
+                }
+                DraggableMiniPlayerHostV2(
+                    videoAspectRatio = videoAspectRatio,
+                    modifier = modifier
+                ) {
+                    InAppMiniPlayerV2(
+                        player = player,
+                        target = curTarget,
+                        sessionState = sessionState,
+                        onExpand = onExpand,
+                        onTogglePlay = onTogglePlay,
+                        onClose = onClose
+                    )
+                }
+            } else {
+                DraggableMiniPlayerHost(
+                    modifier = modifier
+                ) {
+                    InAppMiniPlayer(
+                        player = player,
+                        target = curTarget,
+                        sessionState = sessionState,
+                        onExpand = onExpand,
+                        onTogglePlay = onTogglePlay,
+                        onClose = onClose
+                    )
+                }
             }
         }
     }

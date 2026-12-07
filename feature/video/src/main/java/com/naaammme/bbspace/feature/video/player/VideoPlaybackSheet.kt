@@ -377,6 +377,8 @@ private fun PlaybackSettingsSection(
         listOf(
             Triple("后台播放", "退出页面或切到后台后继续播放，并显示系统通知", prefs.backgroundPlayback),
             Triple("应用内小窗", "允许把视频和直播缩成应用内小窗继续播放", prefs.inAppMiniPlayer),
+            // 二改新增：新版小窗开关，开启后用点按呼出控件+捏合缩放+记忆尺寸的新版效果
+            Triple("新版小窗", "点按呼出控件、双击暂停/播放、双指捏合缩放并记忆尺寸位置", prefs.newMiniPlayer),
             // 二改新增：原生画中画（PiP）开关，开启后离开应用时自动进入系统画中画
             Triple("原生画中画", "离开应用（回桌面、切其他应用）时自动缩成系统画中画继续播放", prefs.pipEnabled),
             Triple("播放行为上报", "向服务端上报播放心跳和历史，关闭影响个性化推荐和历史记录", prefs.reportPlayback),

@@ -343,6 +343,8 @@ class PlaybackPrefs @Inject constructor(
     val bufferProfile = store.enum("buffer_profile", PlayerBufferProfile.FastStart)
     val backgroundPlayback = store.boolean("bg_play", true)
     val inAppMiniPlayer = store.boolean("in_app_mini_player", true)
+    // 二改新增：新版小窗开关（点按呼出控件+捏合缩放+记忆尺寸），默认关闭走原版
+    val newMiniPlayer = store.boolean("new_mini_player", false)
     val reportPlayback = store.boolean("report_playback", true)
     val preferSoftwareDecode = store.boolean("prefer_soft_dec", false)
     val decoderFallback = store.boolean("dec_fallback", true)

@@ -112,6 +112,9 @@ class PlaybackHostViewModel @Inject constructor(
     // 二改新增：原生画中画开关（从设置读取）
     val pipEnabled = playbackPrefs.pipEnabled.stateIn(viewModelScope)
 
+    // 二改新增：新版小窗开关（从设置读取），开启后用点按呼出控件+捏合缩放+记忆尺寸的新版效果
+    val newMiniPlayerEnabled = playbackPrefs.newMiniPlayer.stateIn(viewModelScope)
+
     /**
      * 二改新增：离开应用时是否应进入原生画中画。
      * 播放宿主可见（全屏或小窗）+ 开关已开启 + 有正在播放的目标。
