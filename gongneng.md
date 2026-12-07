@@ -164,7 +164,7 @@
 - `SwipeFullscreenThresholdDp` 保持 public（跨模块被 feature/video 访问），上游合并时若有人改它为 internal 会编译失败
 - **视频播放器走 `videoGestures` 内部集成**（避免与中央手势区事件竞争），直播/下载走 `Modifier.centerSwipeFullscreenGesture(...)` 叠加——两条路径都要留意
 - 中部滑动仅识别起点在画面中间区域（左右各 20% 留给亮度/音量，与 BiliPai 一致），横竖屏均响应
-- **功能分支 `feat/interaction-icon`（基于 `app` 切出），开发完成待克喵测试确认后合回 `app`**
+- **功能分支 `feat/interaction-icon` 已合并回 `app`（2026-12-07 克喵测试确认后合并，功能分支已删除）**
 
 ---
 
