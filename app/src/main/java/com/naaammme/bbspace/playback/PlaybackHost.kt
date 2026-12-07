@@ -182,6 +182,7 @@ fun PlaybackHost(
                     controls = {
                         InAppMiniPlayerControls(
                             sessionState = sessionState,
+                            onExpand = onExpand,
                             onTogglePlay = onTogglePlay,
                             onClose = onClose
                         )
