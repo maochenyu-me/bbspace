@@ -79,6 +79,8 @@ fun PlaybackHost(
     // 二改新增：PiP 模式下只渲染播放器（整个窗口作为系统画中画内容）
     if (isInPip) {
         // 画中画内已无播放目标：把任务退到后台，退出画中画窗口
+        // 二改修复：PiP 内不渲染自定义按钮，交给系统 PiP 控件
+        // （右上角关闭/展开 + MediaSession 驱动的播放/暂停），参考 BiliPai isInPipMode 隐藏控件
         val pipTarget = target
         if (pipTarget != null) {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -88,9 +90,7 @@ fun PlaybackHost(
                     sessionState = sessionState,
                     onExpand = onExpand,
                     onTogglePlay = onTogglePlay,
-                    onClose = onClose,
-                    // 二改修复：PiP 模式按钮常驻显示，首次点按即可点暂停/关闭
-                    showControls = true
+                    onClose = onClose
                 )
             }
         } else {
@@ -182,7 +182,6 @@ fun PlaybackHost(
                     controls = {
                         InAppMiniPlayerControls(
                             sessionState = sessionState,
-                            onExpand = onExpand,
                             onTogglePlay = onTogglePlay,
                             onClose = onClose
                         )
