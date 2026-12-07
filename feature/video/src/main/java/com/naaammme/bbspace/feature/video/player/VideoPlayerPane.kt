@@ -2,6 +2,7 @@ package com.naaammme.bbspace.feature.video.player
 
 import android.media.AudioManager
 import android.os.BatteryManager
+import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +47,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +77,7 @@ import com.naaammme.bbspace.core.model.VideoPlaybackState
 import com.naaammme.bbspace.feature.video.VideoViewModel
 import com.naaammme.bbspace.feature.video.formatDuration
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -236,6 +244,8 @@ internal fun VideoPlayerPane(
             doubleTapSeekSec = doubleTapSeekSec,
             doubleTapSideSeekEnabled = doubleTapSideSeekEnabled,
             isFull = isFull,
+            // 二改新增：截图需要从 PlayerView 抓帧
+            playerView = playerView,
             // 二改新增：中部滑动切换全屏开关与方向反转
             centerSwipeFullscreenEnabled = centerSwipeFullscreenEnabled,
             fullscreenSwipeReverse = fullscreenSwipeReverse,
@@ -462,6 +472,8 @@ private fun VideoPlayerOverlay(
     locked: Boolean,
     showLockButtons: Boolean,
     isFull: Boolean,
+    // 二改新增：截图需要从 PlayerView 抓帧
+    playerView: PlayerView,
     // 二改新增：中部滑动切换全屏开关与方向反转
     centerSwipeFullscreenEnabled: Boolean,
     fullscreenSwipeReverse: Boolean,
@@ -633,22 +645,21 @@ private fun VideoPlayerOverlay(
             )
         }
 
-        // 二改新增：锁定按钮（全屏且需显示时展示，左右各一个）
+        // 二改新增：左侧锁定按钮 + 右侧截图按钮（全屏且需显示时展示），垂直居中不遮挡进度条
         if (showLockButtons) {
             PlayerLockButton(
                 locked = locked,
                 onClick = onLockButtonClick,
                 modifier = Modifier
-                    // 二改修复：锁定按钮移到顶部，避开底部进度条圆形滑块遮挡
-                    .align(Alignment.TopStart)
-                    .padding(start = 4.dp, top = 60.dp)
+                    .align(Alignment.CenterStart)
+                    .padding(start = 16.dp)
             )
-            PlayerLockButton(
-                locked = locked,
-                onClick = onLockButtonClick,
+            PlayerScreenshotButton(
+                playerView = playerView,
+                title = state.detail?.title.orEmpty().ifBlank { "video" },
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 4.dp, top = 60.dp)
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 16.dp)
             )
         }
     }
@@ -677,6 +688,143 @@ private fun PlayerLockButton(
             modifier = Modifier.size(24.dp)
         )
     }
+}
+
+// 二改新增：播放器截图按钮，参考 BiliPai 右侧中部相机图标
+@Composable
+private fun PlayerScreenshotButton(
+    playerView: PlayerView,
+    title: String,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var capturing by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.4f))
+            .clickable(enabled = !capturing) {
+                capturing = true
+                scope.launch {
+                    try {
+                        val bitmap = captureVideoScreenshot(playerView)
+                        if (bitmap != null) {
+                            val fileName = buildScreenshotFileName(title)
+                            saveScreenshotToGallery(context, bitmap, fileName)
+                            bitmap.recycle()
+                            Toast.makeText(context, "截图已保存到相册", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "截图失败，请稍后重试", Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (e: Exception) {
+                        Toast.makeText(context, "截图失败，请稍后重试", Toast.LENGTH_SHORT).show()
+                    } finally {
+                        capturing = false
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = CameraIcon,
+            contentDescription = "截图",
+            tint = Color.White.copy(alpha = if (capturing) 0.4f else 1f),
+            modifier = Modifier.size(24.dp)
+        )
+    }
+}
+
+// 二改新增：相机图标（自定义矢量，feature/video 无 icons-extended 依赖）
+private val CameraIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Camera",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        // 相机机身
+        path(
+            stroke = SolidColor(Color.White),
+            strokeLineWidth = 1.8f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(9f, 6f)
+            lineTo(10.5f, 4f)
+            lineTo(13.5f, 4f)
+            lineTo(15f, 6f)
+            lineTo(20f, 6f)
+            arcTo(
+                horizontalEllipseRadius = 2f,
+                verticalEllipseRadius = 2f,
+                theta = 0f,
+                isMoreThanHalf = false,
+                isPositiveArc = true,
+                x1 = 22f,
+                y1 = 8f
+            )
+            lineTo(22f, 18f)
+            arcTo(
+                horizontalEllipseRadius = 2f,
+                verticalEllipseRadius = 2f,
+                theta = 0f,
+                isMoreThanHalf = false,
+                isPositiveArc = true,
+                x1 = 20f,
+                y1 = 20f
+            )
+            lineTo(4f, 20f)
+            arcTo(
+                horizontalEllipseRadius = 2f,
+                verticalEllipseRadius = 2f,
+                theta = 0f,
+                isMoreThanHalf = false,
+                isPositiveArc = true,
+                x1 = 2f,
+                y1 = 18f
+            )
+            lineTo(2f, 8f)
+            arcTo(
+                horizontalEllipseRadius = 2f,
+                verticalEllipseRadius = 2f,
+                theta = 0f,
+                isMoreThanHalf = false,
+                isPositiveArc = true,
+                x1 = 4f,
+                y1 = 6f
+            )
+            close()
+        }
+        // 镜头圆圈
+        path(
+            stroke = SolidColor(Color.White),
+            strokeLineWidth = 1.8f
+        ) {
+            moveTo(12f, 17f)
+            arcTo(
+                horizontalEllipseRadius = 3.5f,
+                verticalEllipseRadius = 3.5f,
+                theta = 0f,
+                isMoreThanHalf = true,
+                isPositiveArc = true,
+                x1 = 12f,
+                y1 = 10f
+            )
+            arcTo(
+                horizontalEllipseRadius = 3.5f,
+                verticalEllipseRadius = 3.5f,
+                theta = 0f,
+                isMoreThanHalf = true,
+                isPositiveArc = true,
+                x1 = 12f,
+                y1 = 17f
+            )
+        }
+    }.build()
 }
 
 @Composable
