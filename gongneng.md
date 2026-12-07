@@ -205,3 +205,40 @@
 - 全部改动标注 `// 二改新增` 注释，冲突时优先保留本仓库改动
 - **图标全部为自定义矢量**（不依赖 material-icons-extended），避免引入新依赖；如后续需要更丰富的图标集可再评估
 
+---
+
+## 长按选择复制（feat/text-selection-sheet，2026-12-07）
+
+### 功能说明
+- **替换原有长按直接复制**：此前简介、评论等文本长按只能整体复制全文，现长按呼出「选择复制」底栏
+- **底栏交互**（参照 BiliPai 的 `TextSelectionBottomSheet`）：基于只读 `BasicTextField`，初始全选并展示系统水滴游标，用户可拖动缩小选区；底部操作栏动态联动选区
+  - 有局部选区时：主按钮「复制所选 (X字)」+「复制全部」+「分享」
+  - 无局部选区时：主按钮「复制全部」+「全选」+「分享」
+- **两条长按路径统一到底栏**：
+  - `copyTextOnLongPress`（评论/视频简介/IM 等富文本场景）：长按呼出底栏，替换原先直接复制全文
+  - `SelectableText`（动态详情页/空间页/更新弹窗的自绘拖选场景）：改为呼出底栏，补齐原先缺失的「复制全部」
+- **全局 controller 模式**（与项目 `LocalContentNavigator` 同模式）：顶层挂一次 `ProvideTextSelectionHost`，各业务组件通过 `LocalTextSelectionController` 呼出底栏；调用方零改动
+- 兜底：若某处未挂 Host，`copyTextOnLongPress` 退回直接复制全文，功能不退化
+
+### 新增文件
+| 文件 | 说明 |
+|------|------|
+| `core/designsystem/.../component/TextSelectionSheet.kt` | 选择复制底栏 UI：只读 TextField 水滴游标划选 + 动态复制按钮 + 分享 |
+| `core/designsystem/.../component/TextSelectionController.kt` | 全局文字选择控制器 `TextSelectionController`/`LocalTextSelectionController` + 顶层宿主 `ProvideTextSelectionHost` |
+
+### 修改文件
+| 文件 | 改动 |
+|------|------|
+| `core/designsystem/.../component/CopyTextOnLongPress.kt` | 长按改为呼出 `LocalTextSelectionController` 底栏，无 Host 时兜底直接复制；签名不变 |
+| `core/designsystem/.../component/SelectableText.kt` | 移除自绘拖选实现，改为长按呼出底栏；签名兼容（新增可选 `onTextLayout`） |
+| `core/designsystem/build.gradle.kts` | 新增依赖 `material-icons-extended`（底栏 Copy/SelectAll/Share 图标） |
+| `app/.../MainActivity.kt` | `BiliTheme` 内用 `ProvideTextSelectionHost` 包裹 `AppNavHost`；新增 import |
+
+### 上游合并注意
+- 全部改动标注 `// 二改` / `// 二改新增` 注释，冲突时优先保留本仓库改动
+- **`TextSelectionSheet.kt` / `TextSelectionController.kt` 是全新文件**，无冲突风险
+- **`core/designsystem` 新增了 `material-icons-extended` 依赖**，上游若也引入会重复声明（低风险）；该依赖此前已在 `feature/search`、`feature/settings` 中使用
+- **`CopyTextOnLongPress.kt` / `SelectableText.kt` 内部实现为二改改动，但对外签名保持兼容**：`copyTextOnLongPress(text, label)` 完全不变；`SelectableText` 新增可选尾部参数 `onTextLayout`，默认 null，不影响既有调用
+- **`MainActivity.kt` 的 `AppNavHost` 被 `ProvideTextSelectionHost { }` 包裹**：上游若改动 `AppNavHost` 调用处需合并该包裹层
+- 底栏基于 `ModalBottomSheet` + `BasicTextField`，`minSdk=24` 兼容；无新增外部依赖（仅 material-icons-extended）
+

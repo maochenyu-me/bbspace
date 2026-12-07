@@ -28,6 +28,8 @@ import com.naaammme.bbspace.core.designsystem.component.AppUpdateDialog
 import com.naaammme.bbspace.core.designsystem.component.AppUpdateDialogState
 import com.naaammme.bbspace.core.designsystem.component.toDialogState
 import com.naaammme.bbspace.core.designsystem.theme.BiliTheme
+// 二改新增：选择复制底栏的顶层宿主，提供全局文字选择控制器
+import com.naaammme.bbspace.core.designsystem.component.ProvideTextSelectionHost
 import com.naaammme.bbspace.core.model.AppUpdateCheckResult
 import com.naaammme.bbspace.core.model.FrameRateMode
 import com.naaammme.bbspace.core.model.WebLinkParser
@@ -91,11 +93,14 @@ class MainActivity : ComponentActivity() {
                 pullRefreshDistanceDp = pullRefreshDistanceDp
             ) {
                 ApplySystemBarAppearance()
-                AppNavHost(
-                    settingsNavigation = settingsNavigation,
-                    appLink = pendingAppLink,
-                    onAppLinkConsumed = { pendingAppLink = null }
-                )
+                // 二改新增：包一层文字选择宿主，使全局长按复制能呼出「选择复制」底栏
+                ProvideTextSelectionHost {
+                    AppNavHost(
+                        settingsNavigation = settingsNavigation,
+                        appLink = pendingAppLink,
+                        onAppLinkConsumed = { pendingAppLink = null }
+                    )
+                }
                 updateDialog?.let { release ->
                     AppUpdateDialog(
                         state = release,

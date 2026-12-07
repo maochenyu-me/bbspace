@@ -42,6 +42,8 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.google.material)
+    // 二改新增：选择复制底栏需要 SelectAll/ContentCopy/Share 等扩展图标
+    implementation(libs.androidx.compose.material.icons.extended)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
