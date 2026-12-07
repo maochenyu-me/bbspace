@@ -2,7 +2,7 @@ package com.naaammme.bbspace.playback
 
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -62,30 +61,30 @@ internal fun InAppMiniPlayer(
     }
 
     Surface(
-        modifier = Modifier
-            .fillMaxSize()
-            // 二改修复：改用 detectTapGestures，点空白区扩大；按钮自身消费点击不再误触扩大
-            .pointerInput(onExpand) {
-                detectTapGestures(onTap = { onExpand() })
-            },
+        modifier = Modifier.fillMaxSize(),
         shape = MaterialTheme.shapes.large,
         color = Color.Black
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            // 二改修复：点击扩大绑在视频层本身，按钮放上层不再被拦截
             AndroidView(
                 factory = { playerView },
                 update = { view ->
                     PlayerViewTargetBinder.bind(view, player)
                     view.keepScreenOn = sessionState.playWhenReady
                 },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable { onExpand() }
             )
             if (!sessionState.hasRenderedFirstFrame && !liveCover.isNullOrBlank()) {
                 BiliAsyncImage(
                     url = liveCover,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable { onExpand() },
                     variant = BiliImageVariant.Banner
                 )
             }
