@@ -12,9 +12,7 @@ import com.naaammme.bbspace.core.model.ThreePointReason
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,16 +34,8 @@ class HomeViewModel @Inject constructor(
     val uiState = _uiState.asStateFlow()
 
     // 二改新增：首页推荐网格列数（竖屏/横屏），从 FeedPrefs 读取
-    val feedGridColumnsPortrait = feedPrefs.feedGridColumnsPortrait.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
-        2
-    )
-    val feedGridColumnsLandscape = feedPrefs.feedGridColumnsLandscape.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
-        4
-    )
+    val feedGridColumnsPortrait = feedPrefs.feedGridColumnsPortrait.stateIn(viewModelScope)
+    val feedGridColumnsLandscape = feedPrefs.feedGridColumnsLandscape.stateIn(viewModelScope)
 
     private var flush = 0
 

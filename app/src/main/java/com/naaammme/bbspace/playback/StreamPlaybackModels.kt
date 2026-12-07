@@ -24,5 +24,8 @@ internal data class StreamPlaybackSessionState(
     val playWhenReady: Boolean = false,
     val title: String = "",
     val subtitle: String? = null,
-    val hasRenderedFirstFrame: Boolean = false
+    val hasRenderedFirstFrame: Boolean = false,
+    // 二改新增：视频宽高，供原生画中画构建比例参数
+    val videoWidth: Int = 0,
+    val videoHeight: Int = 0
 )

@@ -300,5 +300,3 @@ private fun DynamicTabPage(
 private const val LOAD_MORE_TRIGGER_OFFSET = 4
 // 二改新增：筛选页签自动加载无新增内容的最大连续次数
 private const val MAX_STALE_AUTO_LOADS = 6
-
-private const val LOAD_MORE_TRIGGER_OFFSET = 4

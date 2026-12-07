@@ -352,6 +352,8 @@ class PlaybackPrefs @Inject constructor(
     // 二改：双击侧边跳转秒数范围扩展至 1-600 秒，并新增独立启用开关
     val doubleTapSeekSec = store.int("double_tap_seek_sec", 20, range = 1..600)
     val doubleTapSideSeekEnabled = store.boolean("double_tap_side_seek_enabled", true)
+    // 二改新增：原生画中画（PiP）开关（默认关闭）
+    val pipEnabled = store.boolean("pip_enabled", false)
     // 二改新增：画面中部竖向滑动切换全屏开关（默认关闭）
     val centerSwipeFullscreenEnabled = store.boolean("center_swipe_fullscreen_enabled", false)
     // 二改新增：全屏滑动手势方向反转（默认非全屏上滑进全屏/全屏下滑退出，开启后反过来）

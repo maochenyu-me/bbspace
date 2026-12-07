@@ -109,6 +109,20 @@ class PlaybackHostViewModel @Inject constructor(
         _hostMode.value = PlaybackHostMode.Mini
     }
 
+    // 二改新增：原生画中画开关（从设置读取）
+    val pipEnabled = playbackPrefs.pipEnabled.stateIn(viewModelScope)
+
+    /**
+     * 二改新增：离开应用时是否应进入原生画中画。
+     * 播放宿主可见（全屏或小窗）+ 开关已开启 + 有正在播放的目标。
+     */
+    fun shouldEnterPip(): Boolean {
+        return _hostMode.value != PlaybackHostMode.Hidden &&
+            currentTarget != null &&
+            sessionState.value.playWhenReady &&
+            pipEnabled.value
+    }
+
     fun togglePlayPause() {
         if (sessionState.value.isPlaying) {
             shouldResumeAfterBackgroundPause = false
