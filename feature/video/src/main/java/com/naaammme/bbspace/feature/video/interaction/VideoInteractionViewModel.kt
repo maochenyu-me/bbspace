@@ -35,7 +35,8 @@ internal data class VideoFavoriteUiState(
 @HiltViewModel
 class VideoInteractionViewModel @Inject constructor(
     private val favorites: FavoriteRepository,
-    private val reactionRepository: VideoReactionRepository
+    private val reactionRepository: VideoReactionRepository,
+    appearancePrefs: com.naaammme.bbspace.core.settings.AppearancePrefs // 二改新增：注入外观偏好，用于读取交互栏图标化开关
 ) : ViewModel() {
     internal var favoriteEditor by mutableStateOf<VideoFavoriteUiState?>(null)
         private set
@@ -46,6 +47,8 @@ class VideoInteractionViewModel @Inject constructor(
     private var sourceDetail: VideoDetail? = null
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 1)
     internal val messages = _messages.asSharedFlow()
+    // 二改新增：交互栏图标化开关状态，供 VideoActions 渲染时判断是否显示图标
+    internal val useInteractionIcon: Boolean = appearancePrefs.useInteractionIcon.current
 
     internal fun bindDetail(detail: VideoDetail?) {
         if (sourceDetail === detail) return

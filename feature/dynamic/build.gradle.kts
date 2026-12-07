@@ -32,6 +32,7 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:navigation"))
+    implementation(project(":core:settings")) // 二改新增：读取交互栏图标化开关
     implementation(project(":feature:comment"))
 
     implementation(libs.hilt.android)

@@ -45,6 +45,7 @@ import com.naaammme.bbspace.core.designsystem.component.PreviewImage
 import com.naaammme.bbspace.core.designsystem.component.PreviewImageGrid
 import com.naaammme.bbspace.core.designsystem.component.SelectableText
 import com.naaammme.bbspace.core.designsystem.component.StateMessageCard
+import com.naaammme.bbspace.core.designsystem.icon.AppIcons // 二改新增：动态统计图标
 import com.naaammme.bbspace.core.model.CommentSubject
 import com.naaammme.bbspace.core.model.DynamicDetail
 import com.naaammme.bbspace.core.model.DynamicDetailAuthor
@@ -63,6 +64,8 @@ fun DynamicDetailScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // 二改新增：读取交互栏图标化开关，控制动态统计是否显示图标
+    val useInteractionIcon = viewModel.useInteractionIcon
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -126,7 +129,7 @@ fun DynamicDetailScreen(
                                 .weight(1f)
                                 .fillMaxHeight()
                         ) {
-                            detailContentItems(detail)
+                            detailContentItems(detail, useInteractionIcon)
                         }
                         CommentPanel(
                             subject = commentSubject,
@@ -150,7 +153,7 @@ fun DynamicDetailScreen(
                             vertical = 12.dp
                         ),
                         header = {
-                            DetailContent(detail)
+                            DetailContent(detail, useInteractionIcon)
                         }
                     )
                 } else {
@@ -160,7 +163,7 @@ fun DynamicDetailScreen(
                             .padding(padding)
                             .verticalScroll(rememberScrollState())
                     ) {
-                        DetailContent(detail)
+                        DetailContent(detail, useInteractionIcon)
                     }
                 }
             }
@@ -169,7 +172,7 @@ fun DynamicDetailScreen(
 }
 
 @Composable
-private fun DetailContent(detail: DynamicDetail) {
+private fun DetailContent(detail: DynamicDetail, useInteractionIcon: Boolean) { // 二改新增：接收图标化开关
     DynamicDetailHeader(
         author = detail.author,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
@@ -184,7 +187,7 @@ private fun DetailContent(detail: DynamicDetail) {
         )
     }
     detail.stats?.let { stats ->
-        DynamicDetailStats(stats)
+        DynamicDetailStats(stats, useInteractionIcon)
     }
 }
 
@@ -309,7 +312,26 @@ private fun DynamicForwardOriginCard(
 }
 
 @Composable
-private fun DynamicDetailStats(stats: DynamicStats) {
+private fun DynamicDetailStats(stats: DynamicStats, useInteractionIcon: Boolean) { // 二改新增：接收图标化开关
+    if (useInteractionIcon) {
+        // 二改新增：图标化模式，用图标+数字横排展示（保持原「计数>0 才显示」语义）
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (stats.repost > 0) {
+                StatIconText(AppIcons.Share, stats.repost)
+            }
+            if (stats.reply > 0) {
+                StatIconText(AppIcons.Comment, stats.reply)
+            }
+            if (stats.like > 0) {
+                StatIconText(AppIcons.ThumbUpOutline, stats.like)
+            }
+        }
+        return
+    }
     val text = remember(stats) {
         buildString {
             if (stats.repost > 0) append("转发 ${stats.repost}")
@@ -333,7 +355,28 @@ private fun DynamicDetailStats(stats: DynamicStats) {
     }
 }
 
-private fun LazyListScope.detailContentItems(detail: DynamicDetail) {
+// 二改新增：动态统计的单个「图标+数字」组合（计数为 Long，与 DynamicStats 字段类型一致）
+@Composable
+private fun StatIconText(icon: androidx.compose.ui.graphics.vector.ImageVector, count: Long) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+private fun LazyListScope.detailContentItems(detail: DynamicDetail, useInteractionIcon: Boolean) { // 二改新增：接收图标化开关
     item(key = "detail_author", contentType = "author") {
         DynamicDetailHeader(
             author = detail.author,
@@ -360,7 +403,7 @@ private fun LazyListScope.detailContentItems(detail: DynamicDetail) {
 
     detail.stats?.let { stats ->
         item(key = "detail_stats", contentType = "stats") {
-            DynamicDetailStats(stats)
+            DynamicDetailStats(stats, useInteractionIcon)
         }
     }
 }

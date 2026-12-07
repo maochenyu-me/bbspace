@@ -109,6 +109,7 @@ fun DynamicScreen(
                         loadMoreError = state.loadMoreError,
                         onRetryRefresh = viewModel::refresh,
                         onRetryLoadMore = viewModel::loadMore,
+                        useInteractionIcon = viewModel.useInteractionIcon, // 二改新增：传递图标化开关
                         modifier = Modifier.fillMaxSize()
                     )
                 }

@@ -146,6 +146,13 @@ fun AppearanceSettingsScreen(
                 maxLabel = "长"
             )
         }
+        item(key = "interaction_icon") {
+            SettingSwitch(
+                title = "交互栏图标化",
+                subtitle = "视频交互栏和动态页统计改为图标+数字展示",
+                setting = prefs.useInteractionIcon
+            )
+        }
         item(key = "fix_bottom_bar") {
             SettingSwitch(
                 title = "固定底栏",
