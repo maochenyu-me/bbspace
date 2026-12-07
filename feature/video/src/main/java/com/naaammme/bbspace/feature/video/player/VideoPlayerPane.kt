@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -108,6 +113,9 @@ internal fun VideoPlayerPane(
     var activeDialog by remember { mutableStateOf<PlayerDialog?>(null) }
     var showPlaybackSheet by remember { mutableStateOf(false) }
     var showCtrl by remember { mutableStateOf(false) }
+    // 二改新增：播放器锁定状态与锁定按钮显示控制
+    var locked by rememberSaveable { mutableStateOf(false) }
+    var showLocks by rememberSaveable { mutableStateOf(false) }
     var videoResizeMode by rememberSaveable { mutableStateOf(PlayerVideoResizeMode.Fit) }
     val topMetaText = remember(showCtrl, isFull) {
         if (showCtrl && isFull) {
@@ -155,6 +163,22 @@ internal fun VideoPlayerPane(
     val zoomState = rememberVideoZoomState(videoFrame, isFull, player, state.ids, resizeMode)
     LaunchedEffect(state.playWhenReady) {
         playerView.keepScreenOn = state.playWhenReady
+    }
+
+    // 二改新增：退出全屏时自动解锁
+    LaunchedEffect(isFull, locked) {
+        if (!isFull && locked) {
+            locked = false
+            showLocks = false
+        }
+    }
+
+    // 二改新增：锁定状态下显示按钮 2 秒后自动隐藏
+    LaunchedEffect(isFull, locked, showLocks) {
+        if (isFull && locked && showLocks) {
+            delay(2_000)
+            showLocks = false
+        }
     }
 
     DisposableEffect(owner, playerView, player) {
@@ -217,9 +241,17 @@ internal fun VideoPlayerPane(
             fullscreenSwipeReverse = fullscreenSwipeReverse,
             zoomState = zoomState,
             showCtrl = showCtrl,
+            locked = locked,
+            showLockButtons = isFull && ((!locked && showCtrl) || (locked && showLocks)),
             activeDialog = activeDialog,
             showPlaybackSheet = showPlaybackSheet,
             onShowCtrlChange = { showCtrl = it },
+            onLockButtonClick = {
+                locked = !locked
+                showLocks = locked
+                showCtrl = !locked
+            },
+            onToggleLocks = { showLocks = !showLocks },
             onShowA = {
                 showCtrl = true
                 activeDialog = PlayerDialog.Audio
@@ -427,6 +459,8 @@ private fun VideoPlayerOverlay(
     gestureSpeed: Float,
     doubleTapSeekSec: Int,
     doubleTapSideSeekEnabled: Boolean,
+    locked: Boolean,
+    showLockButtons: Boolean,
     isFull: Boolean,
     // 二改新增：中部滑动切换全屏开关与方向反转
     centerSwipeFullscreenEnabled: Boolean,
@@ -436,6 +470,8 @@ private fun VideoPlayerOverlay(
     activeDialog: PlayerDialog?,
     showPlaybackSheet: Boolean,
     onShowCtrlChange: (Boolean) -> Unit,
+    onLockButtonClick: () -> Unit,
+    onToggleLocks: () -> Unit,
     onShowA: () -> Unit,
     onShowQ: () -> Unit,
     onShowSp: () -> Unit,
@@ -484,7 +520,15 @@ private fun VideoPlayerOverlay(
                     zoomState = zoomState,
                     doubleTapSeekSec = doubleTapSeekSec,
                     sideSeekEnabled = doubleTapSideSeekEnabled,
-                    onToggleControls = { onShowCtrlChange(!showCtrl) },
+                    locked = locked,
+                    onToggleControls = {
+                        // 二改新增：锁定时单击改为切换解锁按钮显示，不呼出控件
+                        if (locked) {
+                            onToggleLocks()
+                        } else {
+                            onShowCtrlChange(!showCtrl)
+                        }
+                    },
                     onTogglePlay = viewModel::togglePlayPause,
                     onSeekTo = viewModel::seekTo,
                     onStartSpeedUp = {
@@ -568,7 +612,8 @@ private fun VideoPlayerOverlay(
             modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)
         )
 
-        if (showCtrl) {
+        // 二改新增：锁定时隐藏控制栏
+        if (showCtrl && !locked) {
             PlayerCtrlBarHost(
                 viewModel = viewModel,
                 state = state,
@@ -587,6 +632,49 @@ private fun VideoPlayerOverlay(
                     .padding(horizontal = 6.dp, vertical = 4.dp)
             )
         }
+
+        // 二改新增：锁定按钮（全屏且需显示时展示，左右各一个）
+        if (showLockButtons) {
+            PlayerLockButton(
+                locked = locked,
+                onClick = onLockButtonClick,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 4.dp)
+            )
+            PlayerLockButton(
+                locked = locked,
+                onClick = onLockButtonClick,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 4.dp)
+            )
+        }
+    }
+}
+
+// 二改新增：播放器锁定/解锁按钮，用 material icons 避免跨模块资源依赖
+@Composable
+private fun PlayerLockButton(
+    locked: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.4f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Lock,
+            contentDescription = if (locked) "解锁" else "锁定",
+            // 用透明度区分锁定状态：锁定时更醒目，未锁定稍暗
+            tint = Color.White.copy(alpha = if (locked) 1f else 0.6f),
+            modifier = Modifier.size(24.dp)
+        )
     }
 }
 
