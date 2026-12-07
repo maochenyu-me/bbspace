@@ -639,15 +639,16 @@ private fun VideoPlayerOverlay(
                 locked = locked,
                 onClick = onLockButtonClick,
                 modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 4.dp)
+                    // 二改修复：锁定按钮移到顶部，避开底部进度条圆形滑块遮挡
+                    .align(Alignment.TopStart)
+                    .padding(start = 4.dp, top = 60.dp)
             )
             PlayerLockButton(
                 locked = locked,
                 onClick = onLockButtonClick,
                 modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 4.dp)
+                    .align(Alignment.TopEnd)
+                    .padding(end = 4.dp, top = 60.dp)
             )
         }
     }

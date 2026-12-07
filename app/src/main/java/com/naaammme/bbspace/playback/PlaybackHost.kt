@@ -52,6 +52,8 @@ fun PlaybackHost(
     val target = sessionState.target
     val backgroundPlaybackEnabled by playbackHostViewModel.backgroundPlaybackEnabled.collectAsStateWithLifecycle()
     val miniPlayerAvailable by playbackHostViewModel.miniPlayerAvailable.collectAsStateWithLifecycle()
+    // 二改修复：订阅新小窗开关，Compose 里直接读 .value 不触发重组，导致开关改了 UI 不更新
+    val newMiniPlayerEnabled by playbackHostViewModel.newMiniPlayerEnabled.collectAsStateWithLifecycle()
 
     // 二改新增：原生画中画模式判断
     val isInPip = PipPlayback.isInPip
@@ -149,9 +151,8 @@ fun PlaybackHost(
             miniPlayerAvailable &&
             curTarget != null
         ) {
-            // 二改新增：按「新版小窗」开关决定渲染新版（捏合缩放+记忆尺寸）还是原版小窗
-            val useNewMiniPlayer = playbackHostViewModel.newMiniPlayerEnabled.value
-            if (useNewMiniPlayer) {
+            // 二改修复：按「新版小窗」开关决定渲染新版（捏合缩放+记忆尺寸）还是原版小窗
+            if (newMiniPlayerEnabled) {
                 // 新版宿主需跟随视频实际画面比例，直接从 Media3 Player.videoSize 取
                 val playerInstance = player
                 val videoSize = playerInstance?.videoSize
