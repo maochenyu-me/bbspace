@@ -271,6 +271,8 @@ class AppearancePrefs @Inject constructor(
     val preferredFrameRate = store.enum("frame_rate_mode", FrameRateMode.AUTO)
     val cornerStyle = store.enum("corner_style", CornerStyle.STANDARD)
     val fixBottomBar = store.boolean("fix_bottom_bar", true)
+    // 二改新增：交互栏图标化开关，开启后视频交互栏和动态页统计改为图标+数字展示
+    val useInteractionIcon = store.boolean("use_interaction_icon", false)
 
     val themeVisualConfig: Flow<ThemeVisualConfig> = store.observe(::readThemeVisual)
 

@@ -164,4 +164,44 @@
 - `SwipeFullscreenThresholdDp` 保持 public（跨模块被 feature/video 访问），上游合并时若有人改它为 internal 会编译失败
 - **视频播放器走 `videoGestures` 内部集成**（避免与中央手势区事件竞争），直播/下载走 `Modifier.centerSwipeFullscreenGesture(...)` 叠加——两条路径都要留意
 - 中部滑动仅识别起点在画面中间区域（左右各 20% 留给亮度/音量，与 BiliPai 一致），横竖屏均响应
+- **功能分支 `feat/interaction-icon`（基于 `app` 切出），开发完成待克喵测试确认后合回 `app`**
+
+---
+
+## 交互栏图标化（feat/interaction-icon，2026-12-07）
+
+### 功能说明
+- **新增设置开关**：外观设置页新增「交互栏图标化」开关（默认关闭），开启后视频交互栏和动态页统计从纯文字改为**图标+数字/文字**展示
+- **视频交互栏图标化**：`VideoActions.kt` 的点赞/点踩/投币/收藏/分享/下载 chip 增加图标（图标左文字右），激活状态图标切换为 Filled 变体并用 `primary` 色突出
+- **动态页统计图标化**：
+  - 动态卡片 `DynamicFeed.kt` 的「转发 X 评论 Y 点赞 Z」文本 → 横排图标+数字
+  - 动态详情页 `DynamicDetailScreen.kt` 的统计区 → 横排图标+数字（保持「计数>0 才显示」原语义）
+- **交互逻辑不变**：点击/长按回调、数据流、状态更新逻辑完全保留，仅渲染层增加图标
+
+### 新增文件
+无（全部改动在已有文件内）
+
+### 修改文件
+| 文件 | 改动 |
+|------|------|
+| `core/designsystem/.../icon/AppIcons.kt` | 新增图标：`ThumbDownFilled/ThumbDownOutline`（垂直翻转 ThumbUp）、`StarFilled/StarOutline`（五角星）、`Coin`（硬币+竖线）、`Share`（向上箭头+托盘）、`Download`（向下箭头+托盘）、`Comment`（对话气泡） |
+| `core/settings/.../AppPrefs.kt` | `AppearancePrefs` 新增 `useInteractionIcon: Setting<Boolean>`（key `use_interaction_icon`，默认 `false`） |
+| `feature/settings/.../appearance/AppearanceSettingsScreen.kt` | 外观设置页新增 `SettingSwitch`（title「交互栏图标化」，subtitle「视频交互栏和动态页统计改为图标+数字展示」，key `interaction_icon`） |
+| `feature/video/.../interaction/VideoInteractionViewModel.kt` | 注入 `AppearancePrefs`，暴露 `useInteractionIcon: Boolean` 属性（`appearancePrefs.useInteractionIcon.current`） |
+| `feature/video/.../interaction/VideoActions.kt` | `ActionChip` 签名新增 `icon: ImageVector?` 参数，渲染在文字左侧（20dp，激活时 `primary` 色）；各 chip 按开关传入对应图标 |
+| `feature/dynamic/.../DynamicViewModel.kt` | 注入 `AppearancePrefs`，暴露 `useInteractionIcon: Boolean` |
+| `feature/dynamic/.../DynamicDetailViewModel.kt` | 同上 |
+| `feature/dynamic/.../DynamicScreen.kt` | `DynamicFeed(...)` 调用新增 `useInteractionIcon = viewModel.useInteractionIcon` |
+| `feature/dynamic/.../feed/DynamicFeed.kt` | `DynamicFeed`/`DynamicCard`/`DynamicCardContent` 签名新增 `useInteractionIcon`；`DynamicCardContent` 内根据开关切换图标+数字或纯文本；新增 `FeedStatIcon()` Composable |
+| `feature/dynamic/.../detail/DynamicDetailScreen.kt` | 顶层读取开关，传给 `DetailContent`/`detailContentItems`/`DynamicDetailStats`；`DynamicDetailStats` 签名新增参数，图标化模式下用图标+数字；新增 `StatIconText()` Composable |
+| `feature/dynamic/build.gradle.kts` | 新增 `implementation(project(":core:settings"))` 依赖 |
+
+### 上游合并注意
+- **`AppIcons.kt` 新增多个图标 val 和 private fun**，上游若也新增同名图标（`ThumbDown`/`Star`/`Coin`/`Share`/`Download`/`Comment`）会重复声明冲突——冲突时保留本仓库自定义矢量（更贴近 B 站原生）
+- **`ActionChip` 签名有变更**（新增 `icon` 参数），上游若也改此函数需对比
+- **`VideoInteractionViewModel` / `DynamicViewModel` / `DynamicDetailViewModel` 新增构造参数和属性**，上游合并时留意构造签名
+- **`DynamicFeed` / `DynamicCardContent` / `DetailContent` / `detailContentItems` / `DynamicDetailStats` 签名有变更**（新增 `useInteractionIcon` 参数），上游若同步改动这些函数需仔细合并
+- **`feature/dynamic` 新增 `core:settings` 依赖**，上游若也加此依赖会重复声明（低风险）
+- 全部改动标注 `// 二改新增` 注释，冲突时优先保留本仓库改动
+- **图标全部为自定义矢量**（不依赖 material-icons-extended），避免引入新依赖；如后续需要更丰富的图标集可再评估
 

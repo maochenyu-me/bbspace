@@ -18,8 +18,11 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class DynamicDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val repo: DynamicRepository
+    private val repo: DynamicRepository,
+    appearancePrefs: com.naaammme.bbspace.core.settings.AppearancePrefs // 二改新增：注入外观偏好，读取交互栏图标化开关
 ) : ViewModel() {
+    // 二改新增：交互栏图标化开关，供 UI 层渲染判断
+    val useInteractionIcon: Boolean = appearancePrefs.useInteractionIcon.current
 
     private val opusId: String = savedStateHandle.get<String>(DYNAMIC_DETAIL_OPUS_ID_ARG) ?: ""
     private val opusType: Int = savedStateHandle.get<Int>(DYNAMIC_DETAIL_OPUS_TYPE_ARG) ?: 0

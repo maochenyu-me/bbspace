@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon // 二改新增：动态统计图标
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +32,7 @@ import com.naaammme.bbspace.core.designsystem.component.AvatarImage
 import com.naaammme.bbspace.core.designsystem.component.CoverImage
 import com.naaammme.bbspace.core.designsystem.component.StateMessageCard
 import com.naaammme.bbspace.core.designsystem.component.UpListRow
+import com.naaammme.bbspace.core.designsystem.icon.AppIcons // 二改新增：动态统计图标
 import com.naaammme.bbspace.core.model.DynamicBody
 import com.naaammme.bbspace.core.model.DynamicImage
 import com.naaammme.bbspace.core.model.DynamicItem
@@ -49,6 +51,7 @@ fun DynamicFeed(
     loadMoreError: String?,
     onRetryRefresh: () -> Unit,
     onRetryLoadMore: () -> Unit,
+    useInteractionIcon: Boolean = false, // 二改新增：交互栏图标化开关
     modifier: Modifier = Modifier
 ) {
     val navigator = LocalContentNavigator.current
@@ -81,7 +84,7 @@ fun DynamicFeed(
             key = { it.id },
             contentType = { it.type }
         ) { item ->
-            DynamicCard(item = item)
+            DynamicCard(item = item, useInteractionIcon = useInteractionIcon) // 二改新增：传递图标化开关
         }
 
         if (isLoadingMore) {
@@ -131,7 +134,7 @@ fun DynamicFeed(
 }
 
 @Composable
-private fun DynamicCard(item: DynamicItem) {
+private fun DynamicCard(item: DynamicItem, useInteractionIcon: Boolean) { // 二改新增：接收图标化开关
     val navigator = LocalContentNavigator.current
     Card(
         onClick = { navigator.open(item) },
@@ -140,14 +143,15 @@ private fun DynamicCard(item: DynamicItem) {
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
-        DynamicCardContent(item = item, onOpenSpace = navigator::openSpace)
+        DynamicCardContent(item = item, onOpenSpace = navigator::openSpace, useInteractionIcon = useInteractionIcon)
     }
 }
 
 @Composable
 private fun DynamicCardContent(
     item: DynamicItem,
-    onOpenSpace: (SpaceRoute) -> Unit
+    onOpenSpace: (SpaceRoute) -> Unit,
+    useInteractionIcon: Boolean // 二改新增：接收图标化开关
 ) {
     Column(
         modifier = Modifier
@@ -158,12 +162,45 @@ private fun DynamicCardContent(
         DynamicHeader(item = item, onOpenSpace = onOpenSpace)
         DynamicBodyContent(item = item)
         item.stats?.let { stats ->
-            Text(
-                text = "转发 ${stats.repost}  评论 ${stats.reply}  点赞 ${stats.like}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (useInteractionIcon) {
+                // 二改新增：图标化模式，图标+数字横排
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FeedStatIcon(AppIcons.Share, stats.repost)
+                    FeedStatIcon(AppIcons.Comment, stats.reply)
+                    FeedStatIcon(AppIcons.ThumbUpOutline, stats.like)
+                }
+            } else {
+                Text(
+                    text = "转发 ${stats.repost}  评论 ${stats.reply}  点赞 ${stats.like}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
+    }
+}
+
+// 二改新增：动态卡片统计的「图标+数字」组合（计数为 Long，与 DynamicStats 字段类型一致）
+@Composable
+private fun FeedStatIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, count: Long) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
