@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,9 +58,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var settingsNavigation: SettingsNavigation
 
-    // 二改新增：注入播放宿主 VM（Activity scope，与 AppNavHost 内 hiltViewModel 同实例），供 PiP 回调读取播放状态
-    @Inject
-    lateinit var playbackHostViewModel: PlaybackHostViewModel
+    // 二改新增：通过 viewModels() 获取播放宿主 VM（Activity scope，与 AppNavHost 内 hiltViewModel 同实例），
+    // 避免 @Inject 直接注入 @HiltViewModel（Hilt 禁止），供 PiP 回调读取播放状态
+    private val playbackHostViewModel: PlaybackHostViewModel by viewModels()
 
     private var updateDialog by mutableStateOf<AppUpdateDialogState?>(null)
 
