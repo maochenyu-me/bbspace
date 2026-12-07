@@ -2,10 +2,9 @@ package com.naaammme.bbspace.playback
 
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,17 +16,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
@@ -56,25 +53,6 @@ internal fun InAppMiniPlayer(
             setKeepContentOnPlayerReset(true)
         }
     }
-    val title = when (target) {
-        is StreamPlaybackTarget.Video -> {
-            sessionState.title.takeIf(String::isNotBlank) ?: "视频播放"
-        }
-
-        is StreamPlaybackTarget.Live -> {
-            target.route.title?.takeIf(String::isNotBlank)
-                ?: "直播间 ${target.route.roomId}"
-        }
-    }
-    val subtitle = when (target) {
-        is StreamPlaybackTarget.Video -> {
-            sessionState.subtitle.orEmpty()
-        }
-
-        is StreamPlaybackTarget.Live -> {
-            target.route.ownerName.orEmpty()
-        }
-    }
     val liveCover = (target as? StreamPlaybackTarget.Live)?.route?.cover
 
     DisposableEffect(playerView) {
@@ -86,7 +64,10 @@ internal fun InAppMiniPlayer(
     Surface(
         modifier = Modifier
             .fillMaxSize()
-            .clickable(onClick = onExpand),
+            // 二改修复：改用 detectTapGestures，点空白区扩大；按钮自身消费点击不再误触扩大
+            .pointerInput(onExpand) {
+                detectTapGestures(onTap = { onExpand() })
+            },
         shape = MaterialTheme.shapes.large,
         color = Color.Black
     ) {
@@ -108,69 +89,27 @@ internal fun InAppMiniPlayer(
                     variant = BiliImageVariant.Banner
                 )
             }
-            Box(
+            // 二改：去掉标题文字，右下角只留暂停 + 关闭两个按钮（参考 BiliPai）
+            Row(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.72f)
-                            )
-                        )
-                    )
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .align(Alignment.BottomEnd)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(end = 72.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    if (target is StreamPlaybackTarget.Live) {
-                        Text(
-                            text = "直播",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White
-                        )
-                    }
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                IconButton(onClick = onTogglePlay) {
+                    Icon(
+                        imageVector = if (sessionState.isPlaying) AppIcons.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (sessionState.isPlaying) "暂停" else "播放",
+                        tint = Color.White
                     )
-                    if (subtitle.isNotBlank()) {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.84f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
-                Row(
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onTogglePlay) {
-                        Icon(
-                            imageVector = if (sessionState.isPlaying) AppIcons.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (sessionState.isPlaying) "暂停" else "播放",
-                            tint = Color.White
-                        )
-                    }
-                    IconButton(onClick = onClose) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "关闭",
-                            tint = Color.White
-                        )
-                    }
+                IconButton(onClick = onClose) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "关闭",
+                        tint = Color.White
+                    )
                 }
             }
         }
