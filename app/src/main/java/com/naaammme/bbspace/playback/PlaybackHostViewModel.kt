@@ -20,7 +20,7 @@ class PlaybackHostViewModel @Inject constructor(
     private val video: VideoPlaybackController,
     private val live: LivePlaybackController,
     private val ownership: PlaybackOwnership,
-    playbackPrefs: PlaybackPrefs
+    private val playbackPrefs: PlaybackPrefs
 ) : ViewModel() {
 
     val player = combine(video.player, live.player) { videoPlayer, livePlayer ->
