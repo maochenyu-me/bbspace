@@ -26,6 +26,13 @@ class FeedSettingsViewModel @Inject constructor(
     val feedGridColumnsPortrait = feedPrefs.feedGridColumnsPortrait.stateIn(viewModelScope)
     val feedGridColumnsLandscape = feedPrefs.feedGridColumnsLandscape.stateIn(viewModelScope)
 
+    // 二改新增：动态页最常访问用户栏开关
+    val dynamicUpList = feedPrefs.dynamicUpList.stateIn(viewModelScope)
+
+    fun updateDynamicUpList(enabled: Boolean) {
+        viewModelScope.launch { feedPrefs.dynamicUpList.set(enabled) }
+    }
+
     fun refreshHdFeedAvailable() {
         val available = checkAvailability()
         if (!available) {

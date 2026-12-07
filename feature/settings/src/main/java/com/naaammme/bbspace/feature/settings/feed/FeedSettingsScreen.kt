@@ -45,6 +45,8 @@ fun FeedSettingsScreen(
     // 二改新增：首页推荐网格列数（竖屏/横屏）
     val feedGridColumnsPortrait by viewModel.feedGridColumnsPortrait.collectAsStateWithLifecycle()
     val feedGridColumnsLandscape by viewModel.feedGridColumnsLandscape.collectAsStateWithLifecycle()
+    // 二改新增：动态页最常访问用户栏开关
+    val dynamicUpList by viewModel.dynamicUpList.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         viewModel.refreshHdFeedAvailable()
     }
@@ -98,6 +100,15 @@ fun FeedSettingsScreen(
                 subtitle = "横屏时首页推荐视频每行显示的数量",
                 current = feedGridColumnsLandscape,
                 onSelect = viewModel::updateFeedGridColumnsLandscape
+            )
+        }
+        // 二改新增：动态页最常访问用户栏开关
+        item(key = "dynamic_up_list") {
+            SettingSwitchCard(
+                title = "动态页最常访问用户",
+                subtitle = "在动态页顶部显示最常访问用户栏",
+                checked = dynamicUpList,
+                onCheckedChange = viewModel::updateDynamicUpList
             )
         }
         item(key = "interest") {
