@@ -70,6 +70,7 @@ private class SettleJobHolderV2 {
 internal fun DraggableMiniPlayerHostV2(
     videoAspectRatio: Float,
     modifier: Modifier = Modifier,
+    controls: @Composable () -> Unit = {},
     content: @Composable () -> Unit
 ) {
     // 小窗比例跟随视频实际画面比例（未渲染首帧或异常值时回退 16:9）
@@ -313,7 +314,21 @@ internal fun DraggableMiniPlayerHostV2(
                     }
                 )
         ) {
+            // 二改修复：与原版同理，按钮经 controls 槽位在 draggable 层之外渲染
             content()
+        }
+
+        // 二改新增：控制按钮层，与 draggable Box 同位置同大小但不受拖动/捏合手势拦截
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    translationX = if (offsetX.isNaN()) maxVisibleXPx else offsetX
+                    translationY = if (offsetY.isNaN()) initialYOffsetPx else offsetY
+                }
+                .width(playerWidthDp)
+                .aspectRatio(aspectRatio)
+        ) {
+            controls()
         }
     }
 }
