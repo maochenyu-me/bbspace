@@ -100,6 +100,8 @@ internal fun VideoPlayerPane(
     val danmakuConfig by viewModel.danmakuConfig.collectAsStateWithLifecycle()
     val gestureSpeed by viewModel.gestureSpeed.collectAsStateWithLifecycle()
     val doubleTapSeekSec by viewModel.doubleTapSeekSec.collectAsStateWithLifecycle()
+    // 二改新增：双击侧边跳转启用开关
+    val doubleTapSideSeekEnabled by viewModel.doubleTapSideSeekEnabled.collectAsStateWithLifecycle()
     // 二改新增：收集中部滑动切换全屏开关与方向反转
     val centerSwipeFullscreenEnabled by viewModel.centerSwipeFullscreenEnabled.collectAsStateWithLifecycle()
     val fullscreenSwipeReverse by viewModel.fullscreenSwipeReverse.collectAsStateWithLifecycle()
@@ -208,6 +210,7 @@ internal fun VideoPlayerPane(
             player = player,
             gestureSpeed = gestureSpeed,
             doubleTapSeekSec = doubleTapSeekSec,
+            doubleTapSideSeekEnabled = doubleTapSideSeekEnabled,
             isFull = isFull,
             // 二改新增：中部滑动切换全屏开关与方向反转
             centerSwipeFullscreenEnabled = centerSwipeFullscreenEnabled,
@@ -423,6 +426,7 @@ private fun VideoPlayerOverlay(
     player: Player?,
     gestureSpeed: Float,
     doubleTapSeekSec: Int,
+    doubleTapSideSeekEnabled: Boolean,
     isFull: Boolean,
     // 二改新增：中部滑动切换全屏开关与方向反转
     centerSwipeFullscreenEnabled: Boolean,
@@ -479,6 +483,7 @@ private fun VideoPlayerOverlay(
                     state = gestureState,
                     zoomState = zoomState,
                     doubleTapSeekSec = doubleTapSeekSec,
+                    sideSeekEnabled = doubleTapSideSeekEnabled,
                     onToggleControls = { onShowCtrlChange(!showCtrl) },
                     onTogglePlay = viewModel::togglePlayPause,
                     onSeekTo = viewModel::seekTo,

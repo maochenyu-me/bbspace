@@ -114,6 +114,7 @@ internal fun Modifier.videoGestures(
     state: VideoGestureState,
     zoomState: VideoZoomState?,
     doubleTapSeekSec: Int,
+    sideSeekEnabled: Boolean,
     onToggleControls: () -> Unit,
     onTogglePlay: () -> Unit,
     onSeekTo: (Long) -> Unit,
@@ -133,6 +134,7 @@ internal fun Modifier.videoGestures(
     onToggleFullscreen: () -> Unit = {},
 ): Modifier {
     val curDoubleTapSeekSec by rememberUpdatedState(doubleTapSeekSec)
+    val curSideSeekEnabled by rememberUpdatedState(sideSeekEnabled)
     val curToggleControls by rememberUpdatedState(onToggleControls)
     val curTogglePlay by rememberUpdatedState(onTogglePlay)
     val curSeekTo by rememberUpdatedState(onSeekTo)
@@ -236,13 +238,14 @@ internal fun Modifier.videoGestures(
                             Phase.Press -> {
                                 if (secondTap) {
                                     when {
-                                        zoneX < SIDE_GESTURE_ZONE -> {
+                                        // 二改：双击侧边跳转受开关控制，关闭时侧边双击走播放/暂停
+                                        curSideSeekEnabled && zoneX < SIDE_GESTURE_ZONE -> {
                                             val seekSec = curDoubleTapSeekSec
                                             val target = (curPositionMs() - seekSec * 1_000L).coerceAtLeast(0L)
                                             curSeekTo(target)
                                             state.showDoubleTap(DoubleTapHint.Seek(-seekSec))
                                         }
-                                        zoneX > RIGHT_GESTURE_ZONE_START -> {
+                                        curSideSeekEnabled && zoneX > RIGHT_GESTURE_ZONE_START -> {
                                             val seekSec = curDoubleTapSeekSec
                                             val target = (curPositionMs() + seekSec * 1_000L).coerceAtMost(curDurationMs())
                                             curSeekTo(target)

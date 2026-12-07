@@ -43,6 +43,10 @@ class VideoViewModel @Inject constructor(
     val doubleTapSeekSec: StateFlow<Int> =
         playbackPrefs.doubleTapSeekSec.stateIn(viewModelScope)
 
+    // 二改新增：双击侧边跳转启用开关
+    val doubleTapSideSeekEnabled: StateFlow<Boolean> =
+        playbackPrefs.doubleTapSideSeekEnabled.stateIn(viewModelScope)
+
     // 二改新增：中部滑动切换全屏开关 + 方向反转
     val centerSwipeFullscreenEnabled: StateFlow<Boolean> =
         playbackPrefs.centerSwipeFullscreenEnabled.stateIn(viewModelScope)

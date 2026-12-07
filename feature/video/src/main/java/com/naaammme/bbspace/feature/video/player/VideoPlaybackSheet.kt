@@ -334,6 +334,7 @@ private fun PlaybackSettingsSection(
         maxLabel = formatSpeed(playbackSpeedOptions.last())
     )
 
+    // 二改：双击侧边跳转秒数范围扩展至 1-600 秒，并新增独立启用开关
     val doubleTapSeekSetting = prefs.doubleTapSeekSec
     val (doubleTapSeekSec, setDoubleTapSeekSec) = doubleTapSeekSetting.flow.bindSetting(
         doubleTapSeekSetting.current,
@@ -343,12 +344,24 @@ private fun PlaybackSettingsSection(
         title = "双击快进/快退",
         subtitle = "双击屏幕左右两侧时跳转的秒数",
         value = doubleTapSeekSec.toFloat(),
-        valueRange = 1f..20f,
-        steps = 18,
+        valueRange = 1f..600f,
+        steps = 599,
         valueLabel = { "${it.roundToInt()}秒" },
         onValueChangeCommitted = { setDoubleTapSeekSec(it.roundToInt()) },
         minLabel = "1秒",
-        maxLabel = "20秒"
+        maxLabel = "600秒"
+    )
+
+    val sideSeekSetting = prefs.doubleTapSideSeekEnabled
+    val (doubleTapSideSeekEnabled, setDoubleTapSideSeekEnabled) = sideSeekSetting.flow.bindSetting(
+        sideSeekSetting.current,
+        sideSeekSetting::commit
+    )
+    SettingSwitchCard(
+        title = "双击侧边跳转",
+        subtitle = "关闭后双击屏幕左右两侧也会切换播放/暂停",
+        checked = doubleTapSideSeekEnabled,
+        onCheckedChange = setDoubleTapSideSeekEnabled
     )
 
     SettingChoiceCard(
