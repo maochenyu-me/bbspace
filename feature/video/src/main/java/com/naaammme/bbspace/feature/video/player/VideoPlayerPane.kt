@@ -482,7 +482,7 @@ private fun VideoPlayerOverlay(
     var dragMs by remember { mutableStateOf<Long?>(null) }
     var dragStartBrightness by remember { mutableFloatStateOf(0.5f) }
     var dragStartVolumeFrac by remember { mutableFloatStateOf(0f) }
-    var speedBeforeGesture by remember { mutableFloatStateOf(1f) }
+    // 二改：长按倍速改由 ViewModel 管理（startGestureSpeed/stopGestureSpeed），移除局部 speedBeforeGesture
     var lastGestureBrightness by remember { mutableFloatStateOf(Float.NaN) }
     var lastGestureVolumeFrac by remember { mutableFloatStateOf(Float.NaN) }
     val audioManager = remember(context) { context.getSystemService(AudioManager::class.java) }
@@ -532,11 +532,11 @@ private fun VideoPlayerOverlay(
                     onTogglePlay = viewModel::togglePlayPause,
                     onSeekTo = viewModel::seekTo,
                     onStartSpeedUp = {
-                        speedBeforeGesture = state.speed
-                        viewModel.setSpeed(gestureSpeed)
+                        // 二改：改用 ViewModel 方法读播放器实时倍速，修复卡倍速；角标文案在 Pane 格式化
+                        viewModel.startGestureSpeed(gestureSpeed)
                         formatSpeed(gestureSpeed)
                     },
-                    onStopSpeedUp = { viewModel.setSpeed(speedBeforeGesture) },
+                    onStopSpeedUp = { viewModel.stopGestureSpeed() },
                     onBrightnessDelta = { deltaFrac ->
                         val next = (dragStartBrightness + deltaFrac).coerceIn(0.01f, 1f)
                         if (abs(next - lastGestureBrightness) >= 0.02f || lastGestureBrightness.isNaN()) {
