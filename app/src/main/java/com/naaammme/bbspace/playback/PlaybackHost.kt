@@ -163,14 +163,7 @@ fun PlaybackHost(
                 }
                 DraggableMiniPlayerHostV2(
                     videoAspectRatio = videoAspectRatio,
-                    modifier = modifier,
-                    controls = {
-                        InAppMiniPlayerControlsV2(
-                            sessionState = sessionState,
-                            onTogglePlay = onTogglePlay,
-                            onClose = onClose
-                        )
-                    }
+                    modifier = modifier
                 ) {
                     InAppMiniPlayerV2(
                         player = player,

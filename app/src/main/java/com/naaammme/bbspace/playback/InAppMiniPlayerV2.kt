@@ -3,9 +3,7 @@ package com.naaammme.bbspace.playback
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -20,7 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,8 +39,10 @@ import com.naaammme.bbspace.core.designsystem.component.BiliAsyncImage
 import com.naaammme.bbspace.core.designsystem.component.BiliImageVariant
 import com.naaammme.bbspace.core.designsystem.icon.AppIcons
 import com.naaammme.bbspace.infra.player.PlayerViewTargetBinder
+import kotlinx.coroutines.delay
 
 // 二改新增：新版小窗播放器，点按呼出控件（关闭右上/播放中/全屏下中），双击暂停/播放
+private const val MiniControlsAutoHideV2Ms = 3_000L
 
 /** 小窗尺寸有限，去掉 48dp 最小交互尺寸限制的紧凑图标按钮 */
 @Composable
@@ -65,6 +67,7 @@ internal fun InAppMiniPlayerV2(
     player: Player?,
     target: StreamPlaybackTarget,
     sessionState: StreamPlaybackSessionState,
+    showControlsOnTap: Boolean = true,
     onExpand: () -> Unit,
     onTogglePlay: () -> Unit,
     onClose: () -> Unit
@@ -77,7 +80,15 @@ internal fun InAppMiniPlayerV2(
             setKeepContentOnPlayerReset(true)
         }
     }
-    // 二改：双击画面切换播放/暂停（按钮已移到 controls 槽位）
+    // 默认只显示画面；点击呼出控件，无操作数秒后自动隐藏；双击非按钮区域直接暂停/播放
+    var controlsVisible by remember { mutableStateOf(false) }
+    var controlsActivity by remember { mutableIntStateOf(0) }
+    LaunchedEffect(controlsVisible, controlsActivity) {
+        if (controlsVisible) {
+            delay(MiniControlsAutoHideV2Ms)
+            controlsVisible = false
+        }
+    }
     val liveCover = (target as? StreamPlaybackTarget.Live)?.route?.cover
 
     DisposableEffect(playerView) {
@@ -89,8 +100,11 @@ internal fun InAppMiniPlayerV2(
     Surface(
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(onTogglePlay) {
+            .pointerInput(showControlsOnTap) {
                 detectTapGestures(
+                    onTap = {
+                        if (showControlsOnTap) controlsVisible = !controlsVisible
+                    },
                     onDoubleTap = { onTogglePlay() }
                 )
             },
@@ -115,36 +129,51 @@ internal fun InAppMiniPlayerV2(
                     variant = BiliImageVariant.Banner
                 )
             }
-        }
-    }
-}
-
-// 二改新增：新版小窗控制按钮（暂停 + 关闭），由 DraggableMiniPlayerHostV2 的 controls 槽位渲染
-// 放在 draggable/捏合层之外，避免拖动手势拦截按钮点击
-@Composable
-internal fun InAppMiniPlayerControlsV2(
-    sessionState: StreamPlaybackSessionState,
-    onTogglePlay: () -> Unit,
-    onClose: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.Bottom
-    ) {
-        CompactIconButtonV2(onClick = onTogglePlay) {
-            Icon(
-                imageVector = if (sessionState.isPlaying) AppIcons.Pause else Icons.Default.PlayArrow,
-                contentDescription = if (sessionState.isPlaying) "暂停" else "播放",
-                tint = Color.White
-            )
-        }
-        CompactIconButtonV2(onClick = onClose) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "关闭",
-                tint = Color.White
-            )
+            if (controlsVisible) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.35f))
+                ) {
+                    CompactIconButtonV2(
+                        onClick = onClose,
+                        modifier = Modifier.align(Alignment.TopEnd)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "关闭",
+                            tint = Color.White
+                        )
+                    }
+                    CompactIconButtonV2(
+                        onClick = {
+                            onTogglePlay()
+                            controlsActivity++
+                        },
+                        modifier = Modifier.align(Alignment.Center)
+                    ) {
+                        Icon(
+                            imageVector = if (sessionState.isPlaying) AppIcons.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (sessionState.isPlaying) "暂停" else "播放",
+                            tint = Color.White
+                        )
+                    }
+                    CompactIconButtonV2(
+                        onClick = {
+                            controlsVisible = false
+                            onExpand()
+                        },
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    ) {
+                        // 二改：app 模块仅有 icons-core，无全屏图标，改用文字「全屏」
+                        Text(
+                            text = "全屏",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
         }
     }
 }
