@@ -281,3 +281,146 @@
 - BiliPai 走同一个 `api.github.com` 未认证请求，**同样存在限流风险**（`GithubMirrorPolicy` 只镜像 APK 下载，不镜像 API 查询）
 - 本方案是二改独有改进，上游未实现
 
+---
+
+## Byakuya-Rinne/bbspace 功能移植（feat/port-advanced-features，2026-12-07）
+
+### 移植来源
+- 参考仓库：`Byakuya-Rinne/bbspace`（基于上游二创，领先上游 4 个提交）
+- 参考提交：fe04ebd（首页列数+播放器锁定）、f3f3f58（动态分类+PiP基础）、92e1a26（小窗重构）、60f42b6（PiP完整+小窗捏合+长按倍速修复）
+- 移植范围：**8 个功能**，涉及 **20+ 文件**，新增 **6 个文件**
+
+---
+
+### 1. 首页推荐网格列数设置（竖屏/横屏独立）
+
+**功能说明**：
+- 用户可分别设置竖屏 2 列、横屏 4 列（范围 1-5）
+- 设置持久化到 DataStore，实时生效
+
+**修改文件**：
+- `core/settings/.../AppPrefs.kt`：`FeedPrefs` 新增 `feedGridColumnsPortrait`、`feedGridColumnsLandscape`（int，范围 1-5，默认 2/4）
+- `feature/settings/.../FeedSettingsScreen.kt`：新增 `FeedGridColumnsCard` 组件（FilterChip 1-5 列选择）+ ViewModel 暴露 `feedGridColumnsPortrait/Landscape` + `updateFeedGridColumnsPortrait/Landscape()`
+- `feature/home/.../HomeViewModel.kt`：新增 `feedGridColumnsPortrait/Landscape: StateFlow<Int>`
+- `feature/home/.../HomeScreen.kt`：按横竖屏读取列数传给四个子页面
+- `feature/home/.../ListenHomePage.kt`、`HomeVideoPage.kt`、`HomeLivePage.kt`、`HomeArticlePage.kt`：接收 `columns: Int` 参数传给 `AdaptiveMediaGrid`
+
+---
+
+### 2. 双击侧边跳转（开关+秒数扩展）
+
+**功能说明**：
+- 双击屏幕左右两侧跳转秒数范围从 1-20 秒扩展至 1-600 秒
+- 新增独立开关控制侧边跳转，关闭后双击侧边走播放/暂停
+
+**修改文件**：
+- `core/settings/.../AppPrefs.kt`：`PlaybackPrefs.doubleTapSeekSec` 范围改 `1..600`；新增 `doubleTapSideSeekEnabled: Boolean`（默认 true）
+- `feature/video/.../VideoGestureController.kt`：新增 `sideSeekEnabled: Boolean` 参数，双击分支按开关判断
+- `feature/video/.../VideoPlaybackSheet.kt`：秒数滑块 `valueRange = 1f..600f`；新增「双击侧边跳转」`SettingSwitchCard`
+- `feature/video/.../VideoViewModel.kt`：新增 `doubleTapSideSeekEnabled: StateFlow<Boolean>`
+- `feature/video/.../VideoPlayerPane.kt`：收集 `doubleTapSideSeekEnabled` 传给 `videoGestures`
+
+---
+
+### 3. 播放器锁定功能
+
+**功能说明**：
+- 全屏时可锁定手势（单击/双击/长按/拖动全部禁用）
+- 锁定按钮左右各一个（CenterStart/CenterEnd），单击切换锁定状态
+- 锁定后控制栏隐藏，单击改为呼出解锁按钮，2 秒自动隐藏
+- 退出全屏自动解锁
+
+**修改文件**：
+- `feature/video/.../VideoGestureController.kt`：新增 `locked: Boolean` 参数，长按/拖动/双击全部拦截
+- `feature/video/.../VideoPlayerPane.kt`：新增 `locked/showLocks` 状态（rememberSaveable）；退出全屏 `LaunchedEffect` 自动解锁；锁定按钮 2 秒 `LaunchedEffect` 自动隐藏；`VideoPlayerOverlay` 控件栏 `if (showCtrl && !locked)`；新增 `PlayerLockButton` 组件（`Icons.Filled.Lock`）
+
+---
+
+### 4. 长按倍速 bug 修复（实时倍速恢复）
+
+**功能说明**：
+- 修复连续快速长按时"松手倍速卡住"问题
+- 改为直接读 `playbackController.player.value?.playbackParameters?.speed` 作为恢复基准
+- `setSpeed()` 手动选倍速时重置 `gestureSpeedActive`，选中后松手不再恢复旧值
+
+**修改文件**：
+- `feature/video/.../VideoViewModel.kt`：新增 `gestureSpeedActive/speedBeforeGesture` 状态；`setSpeed()` 重置 `gestureSpeedActive`；新增 `startGestureSpeed(speed: Float)`、`stopGestureSpeed()`
+- `feature/video/.../VideoPlayerPane.kt`：`onStartSpeedUp` 改用 `viewModel.startGestureSpeed()`；移除局部 `speedBeforeGesture` 变量
+
+---
+
+### 5. 动态页分类页签（全部/视频/专栏）+ 最常访问用户栏开关
+
+**功能说明**：
+- 动态页顶部新增「全部/视频/专栏」页签，横向 Pager 滑动切换
+- 视频页签只显示 `DynamicBody.Archive`，专栏页签只显示 `DynamicBody.Article`
+- 筛选页签连续 6 次自动加载无新增时停止，提供手动续载按钮
+- 新增「动态页最常访问用户栏」开关（默认开启）
+
+**修改文件**：
+- `feature/dynamic/.../DynamicScreen.kt`：重构为 `HorizontalPager` 三页签；按 `DynamicBody` 类型筛选各页签；`MAX_STALE_AUTO_LOADS = 6` 保护；新增 `DynamicTabPage` 组件
+- `feature/dynamic/.../DynamicViewModel.kt`：注入 `FeedPrefs` 读取 `dynamicUpList` 开关；新增 `showUpList: Boolean`
+- `feature/dynamic/.../DynamicFeed.kt`：新增 `manualLoadMore: Boolean`、`onManualLoadMore: () -> Unit` 参数；末尾新增手动续载按钮
+- `core/settings/.../AppPrefs.kt`：`FeedPrefs` 新增 `dynamicUpList: Boolean`（默认 true）
+- `feature/settings/.../FeedSettingsScreen.kt`：新增「动态页最常访问用户」`SettingSwitchCard`
+
+---
+
+### 6. 原生画中画（PiP）完整移植
+
+**功能说明**：
+- 开启「原生画中画」开关后，离开应用（回桌面、切其他应用）时自动进入系统画中画
+- Android 12+ PiP 菜单显示快退/快进/暂停播放自定义按钮
+- 适配当前项目 `PlayerEngine` 单例（无 `StreamPlaybackSession`）
+
+**新增文件**：
+- `app/.../playback/PipPlayback.kt`：PiP 状态管理 + 按宽高构建比例参数 + Android 12+ 自定义按钮
+- `app/.../playback/PipActionReceiver.kt`：接收 PiP 菜单按钮回调（快退/快进/暂停播放），适配 `PlayerEngine` 单例
+- `app/src/main/res/drawable/ic_pip_pause.xml`、`ic_pip_play.xml`、`ic_pip_rewind.xml`、`ic_pip_fast_forward.xml`：PiP 菜单图标
+
+**修改文件**：
+- `app/.../MainActivity.kt`：注入 `playbackHostViewModel`；`onUserLeaveHint()` 自动进入 PiP（开关开启+播放中）；`onPictureInPictureModeChanged()` 同步状态给 `PipPlayback`
+- `app/.../playback/PlaybackHostViewModel.kt`：新增 `pipEnabled: StateFlow<Boolean>`；新增 `shouldEnterPip()` 方法（开关+宿主可见+播放中三重判断）
+- `app/.../playback/PlaybackHost.kt`：PiP 激活时整窗口只渲染播放器；无目标时 `moveTaskToBack`
+- `app/AndroidManifest.xml`：`MainActivity` 加 `supportsPictureInPicture="true"`；新增 `PipActionReceiver` 声明
+- `core/settings/.../AppPrefs.kt`：`PlaybackPrefs` 新增 `pipEnabled: Boolean`（默认 false）
+- `feature/video/.../VideoPlaybackSheet.kt`：播放设置新增「原生画中画」`Triple`
+
+---
+
+### 7. 新版小窗（点按呼出控件+捏合缩放+记忆尺寸）可切换
+
+**功能说明**：
+- 新版小窗：点按呼出控件（关闭右上/播放中/全屏下中），双击暂停/播放，3 秒自动隐藏
+- 双指捏合缩放（120dp-屏幕宽），比例跟随视频实际画面，进程级记忆尺寸位置
+- 默认关闭走原版，设置「新版小窗」开关切换
+
+**新增文件**：
+- `app/.../playback/InAppMiniPlayerV2.kt`：点按呼出控件+双击暂停/播放（`CompactIconButtonV2` 组件）
+- `app/.../playback/DraggableMiniPlayerHostV2.kt`：捏合缩放+比例跟随+记忆尺寸（`MiniPlayerGeometryMemoryV2` 单例）
+
+**修改文件**：
+- `app/.../playback/PlaybackHost.kt`：按 `newMiniPlayerEnabled` 开关切换原版/新版；新版从 `Player.videoSize` 取画面比例传给 V2 宿主
+- `app/.../playback/PlaybackHostViewModel.kt`：新增 `newMiniPlayerEnabled: StateFlow<Boolean>`
+- `core/settings/.../AppPrefs.kt`：`PlaybackPrefs` 新增 `newMiniPlayer: Boolean`（默认 false）
+- `feature/video/.../VideoPlaybackSheet.kt`：播放设置新增「新版小窗」`Triple`
+
+---
+
+### 上游合并注意
+
+1. **`core/settings/AppPrefs.kt` 多处新增字段**：`FeedPrefs.feedGridColumnsPortrait/Landscape/dynamicUpList`、`PlaybackPrefs.doubleTapSideSeekEnabled/doubleTapSeekSec（范围改 1-600）/pipEnabled/newMiniPlayer`，上游若也改这些类需对比合并
+2. **`feature/video/.../VideoGestureController.kt` 新增 4 个参数**：`sideSeekEnabled/locked`（`videoGestures` 签名变更），上游若也改该函数需合并
+3. **`feature/video/.../VideoPlayerPane.kt` 新增锁定状态+PiP 开关+新版小窗**：`VideoPlayerOverlay` 签名变更（`locked/showLockButtons/onLockButtonClick/onToggleLocks`），`DraggableMiniPlayerHost` 按开关分支渲染，上游若重构此处需仔细对比
+4. **`feature/dynamic/.../DynamicScreen.kt` 大幅重构**：从单列表改为 `HorizontalPager` 三页签，上游若也重构该页需对比合并
+5. **`app/.../MainActivity.kt` 新增 PiP 回调**：`onUserLeaveHint()`、`onPictureInPictureModeChanged()`、`@Inject playbackHostViewModel`，上游若也加 PiP 需对比
+6. **新增 6 个文件**（PiP 3 个 + 新版小窗 2 个 + 图标 4 个 XML）：完全新增无冲突
+7. **`feature/settings/.../FeedSettingsScreen.kt` 多处新增 UI**：列数卡片+动态页最常访问开关，上游若也改该页需对比
+
+---
+
+### 上游参考
+- 参考 `Byakuya-Rinne/bbspace` 的 `fe04ebd`（首页列数+播放器锁定）、`f3f3f58`（动态分类+PiP基础）、`92e1a26`（小窗重构）、`60f42b6`（PiP完整+小窗捏合+长按倍速修复）
+- 上游 `naaammme/bbspace` 未实现 PiP、动态分类、首页列数设置、播放器锁定、新版小窗（2026-12-07 核对）
+- 上游有 `doubleTapSeekSec` 但范围 1-20 秒，本仓库扩展至 1-600 秒并新增独立开关
+
