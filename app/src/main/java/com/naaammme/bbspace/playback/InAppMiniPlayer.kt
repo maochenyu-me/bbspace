@@ -88,29 +88,37 @@ internal fun InAppMiniPlayer(
                     variant = BiliImageVariant.Banner
                 )
             }
-            // 二改：去掉标题文字，右下角只留暂停 + 关闭两个按钮（参考 BiliPai）
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onTogglePlay) {
-                    Icon(
-                        imageVector = if (sessionState.isPlaying) AppIcons.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (sessionState.isPlaying) "暂停" else "播放",
-                        tint = Color.White
-                    )
-                }
-                IconButton(onClick = onClose) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "关闭",
-                        tint = Color.White
-                    )
-                }
-            }
+        }
+    }
+}
+
+// 二改新增：小窗控制按钮（暂停 + 关闭），由 DraggableMiniPlayerHost 的 controls 槽位渲染
+// 放在 draggable 层之外，避免拖动手势拦截按钮点击
+@Composable
+internal fun InAppMiniPlayerControls(
+    sessionState: StreamPlaybackSessionState,
+    onTogglePlay: () -> Unit,
+    onClose: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxSize(),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        IconButton(onClick = onTogglePlay) {
+            Icon(
+                imageVector = if (sessionState.isPlaying) AppIcons.Pause else Icons.Default.PlayArrow,
+                contentDescription = if (sessionState.isPlaying) "暂停" else "播放",
+                tint = Color.White
+            )
+        }
+        IconButton(onClick = onClose) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "关闭",
+                tint = Color.White
+            )
         }
     }
 }

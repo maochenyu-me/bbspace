@@ -176,7 +176,14 @@ fun PlaybackHost(
                 }
             } else {
                 DraggableMiniPlayerHost(
-                    modifier = modifier
+                    modifier = modifier,
+                    controls = {
+                        InAppMiniPlayerControls(
+                            sessionState = sessionState,
+                            onTogglePlay = onTogglePlay,
+                            onClose = onClose
+                        )
+                    }
                 ) {
                     InAppMiniPlayer(
                         player = player,
