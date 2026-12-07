@@ -1,6 +1,7 @@
 package com.naaammme.bbspace.core.settings.update
 
 import android.content.Context
+import com.naaammme.bbspace.core.settings.BuildConfig
 import com.naaammme.bbspace.core.common.log.Logger
 import com.naaammme.bbspace.core.model.AppReleaseInfo
 import com.naaammme.bbspace.core.model.AppUpdateCheckResult
@@ -51,6 +52,12 @@ class AppUpdateChecker @Inject constructor(
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             setRequestProperty("User-Agent", "BBSpace-UpdateChecker")
+            // 二改：有 Token 时带认证头，规避未认证 GitHub API 60 次/小时限流（认证后 5000 次/小时）
+            // Token 由 CI 构建时注入 BuildConfig；为空则保持裸请求，行为与原先一致
+            val token = BuildConfig.GITHUB_TOKEN
+            if (token.isNotBlank()) {
+                setRequestProperty("Authorization", "Bearer $token")
+            }
         }
         try {
             val responseCode = connection.responseCode

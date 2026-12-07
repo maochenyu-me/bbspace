@@ -242,3 +242,42 @@
 - **`MainActivity.kt` 的 `AppNavHost` 被 `ProvideTextSelectionHost { }` 包裹**：上游若改动 `AppNavHost` 调用处需合并该包裹层
 - 底栏基于 `ModalBottomSheet` + `BasicTextField`，`minSdk=24` 兼容；无新增外部依赖（仅 material-icons-extended）
 
+---
+
+## 检查更新 Token 认证（feat/update-token，2026-12-07）
+
+### 功能说明
+- **修复"有更新时点击就显示接口限流"**：未认证 GitHub API 限额 60 次/小时，有新版本时用户反复点击检查更新会打满额度，触发 403/429 限流
+- **解决方案**：给请求带 GitHub Token 认证，限额提到 5000 次/小时
+- **Token 来源**：CI 构建时从 `secrets.GITHUB_TOKEN` 读出，通过 `-PGITHUB_TOKEN` gradle property 注入到 `core/settings` 的 BuildConfig
+- **兜底**：本地 debug 无 Token 时 `GITHUB_TOKEN` 为空串，`AppUpdateChecker` 自动退回未认证裸请求（与原行为一致，不报错）
+
+### 修改文件
+| 文件 | 改动 |
+|------|------|
+| `core/settings/build.gradle.kts` | `defaultConfig` 加 `buildConfigField("String", "GITHUB_TOKEN", ...)`（从 gradle property / 环境变量读取，空串兜底）；启用 `buildConfig` |
+| `core/settings/.../update/AppUpdateChecker.kt` | `fetchLatestRelease()` 加 `Authorization: Bearer <token>` 头（token 非空时）；新增 `BuildConfig` import |
+| `.github/workflows/build-fork.yml` | debug/release 构建步骤均从 `secrets.GITHUB_TOKEN` 读 Token、通过 `-PGITHUB_TOKEN` 传给 gradle；Token 缺失时告警并跳过 |
+
+### 上游合并注意
+- **`core/settings/build.gradle.kts` 的 `buildConfigField` 是二改新增**：上游若也改该文件需合并（低冲突风险，改动在 `defaultConfig` 内）
+- **`AppUpdateChecker.kt` 的 `Authorization` 头是二改新增**：上游若也改 `fetchLatestRelease()` 的请求头需对比
+- **`build-fork.yml` 新增了 `GITHUB_TOKEN` env 与 `-PGITHUB_TOKEN` 传递**：上游若也改构建步骤需合并（低风险）
+- **安全说明**：用的是 Actions 自带的 `GITHUB_TOKEN`（工作流作用域，不进仓库历史，不会全局泄露）。**更规范的做法是建只读 fine-grained PAT 存为 `UPDATE_CHECK_TOKEN` secret**（见下方"运维建议"）
+- **本地开发**：`gradle-local.properties` 加 `GITHUB_TOKEN=ghp_xxx` 即可用 Token 测试（该文件已被 gitignore）
+
+### 运维建议（非必须，但更安全）
+1. 建 GitHub fine-grained PAT，权限只需 `Contents: Read`
+2. 存到仓库 secret `UPDATE_CHECK_TOKEN`
+3. 工作流改用 `GITHUB_TOKEN: ${{ secrets.UPDATE_CHECK_TOKEN }}`
+4. 这样即使 Token 泄露，也只能读公开仓库，无法写或跨仓库操作
+
+### 测试验证（待克喵确认）
+- [ ] CI 构建 APK，装到手机
+- [ ] 有新版本时反复点击"检查更新" 5-10 次，应不再触发限流
+- [ ] 无新版本时点击"检查更新"，显示"已是最新版本"（Token 生效不影响正常逻辑）
+
+### 上游参考
+- BiliPai 走同一个 `api.github.com` 未认证请求，**同样存在限流风险**（`GithubMirrorPolicy` 只镜像 APK 下载，不镜像 API 查询）
+- 本方案是二改独有改进，上游未实现
+

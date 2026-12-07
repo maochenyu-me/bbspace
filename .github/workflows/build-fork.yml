@@ -112,11 +112,19 @@ jobs:
       # ── 构建 ──
       - name: Build debug
         if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == 'both'
+        env:
+          # 二改新增：debug 构建同样注入 Token（检查更新认证）
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          GRADLE_TOKEN=""
+          if [ -n "$GITHUB_TOKEN" ]; then
+            GRADLE_TOKEN="-PGITHUB_TOKEN=${GITHUB_TOKEN}"
+          fi
           ./gradlew assembleDebug \
             ${{ steps.abi.outputs.gradle_prop }} \
             -PversionName=${{ steps.ver.outputs.name }} \
             -PversionCode=${{ steps.ver.outputs.code }} \
+            $GRADLE_TOKEN \
             --parallel --stacktrace
 
       - name: Build release
@@ -126,11 +134,21 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ env.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ env.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ env.SIGNING_KEY_PASSWORD }}
+          # 二改新增：检查更新认证用 Token，注入 BuildConfig 规避未认证 GitHub API 60 次/小时限流
+          # 注意：GITHUB_TOKEN 是工作流作用域 token，不会进仓库历史；更规范可用只读 PAT（见 README）
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if [ -z "$GITHUB_TOKEN" ]; then
+            echo "::warning::GITHUB_TOKEN 未设置，检查更新将退回未认证请求（易触发限流）"
+            GRADLE_TOKEN=""
+          else
+            GRADLE_TOKEN="-PGITHUB_TOKEN=${GITHUB_TOKEN}"
+          fi
           ./gradlew assembleRelease \
             ${{ steps.abi.outputs.gradle_prop }} \
             -PversionName=${{ steps.ver.outputs.name }} \
             -PversionCode=${{ steps.ver.outputs.code }} \
+            $GRADLE_TOKEN \
             --parallel --stacktrace
 
       # ── 收集产物 ──
