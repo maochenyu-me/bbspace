@@ -114,11 +114,13 @@ jobs:
         if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == 'both'
         env:
           # 二改新增：debug 构建同样注入 Token（检查更新认证）
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # UPDATE_CHECK_TOKEN 为用户在仓库 Secrets 配置的只读 fine-grained PAT
+          # （不能叫 GITHUB_TOKEN，该名被 Actions 自带 token 占用会覆盖手动配置）
+          UPDATE_CHECK_TOKEN: ${{ secrets.UPDATE_CHECK_TOKEN }}
         run: |
           GRADLE_TOKEN=""
-          if [ -n "$GITHUB_TOKEN" ]; then
-            GRADLE_TOKEN="-PGITHUB_TOKEN=${GITHUB_TOKEN}"
+          if [ -n "$UPDATE_CHECK_TOKEN" ]; then
+            GRADLE_TOKEN="-PGITHUB_TOKEN=${UPDATE_CHECK_TOKEN}"
           fi
           ./gradlew assembleDebug \
             ${{ steps.abi.outputs.gradle_prop }} \
@@ -135,14 +137,15 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ env.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ env.SIGNING_KEY_PASSWORD }}
           # 二改新增：检查更新认证用 Token，注入 BuildConfig 规避未认证 GitHub API 60 次/小时限流
-          # 注意：GITHUB_TOKEN 是工作流作用域 token，不会进仓库历史；更规范可用只读 PAT（见 README）
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # UPDATE_CHECK_TOKEN 为用户在仓库 Secrets 配置的只读 fine-grained PAT
+          # （不能叫 GITHUB_TOKEN，该名被 Actions 自带 token 占用会覆盖手动配置）
+          UPDATE_CHECK_TOKEN: ${{ secrets.UPDATE_CHECK_TOKEN }}
         run: |
-          if [ -z "$GITHUB_TOKEN" ]; then
-            echo "::warning::GITHUB_TOKEN 未设置，检查更新将退回未认证请求（易触发限流）"
+          if [ -z "$UPDATE_CHECK_TOKEN" ]; then
+            echo "::warning::UPDATE_CHECK_TOKEN 未设置，检查更新将退回未认证请求（易触发限流）"
             GRADLE_TOKEN=""
           else
-            GRADLE_TOKEN="-PGITHUB_TOKEN=${GITHUB_TOKEN}"
+            GRADLE_TOKEN="-PGITHUB_TOKEN=${UPDATE_CHECK_TOKEN}"
           fi
           ./gradlew assembleRelease \
             ${{ steps.abi.outputs.gradle_prop }} \
