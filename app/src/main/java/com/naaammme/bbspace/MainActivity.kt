@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +39,8 @@ import com.naaammme.bbspace.core.settings.SystemPrefs
 import com.naaammme.bbspace.core.settings.update.AppUpdateChecker
 import com.naaammme.bbspace.feature.settings.navigation.SettingsNavigation
 import com.naaammme.bbspace.navigation.AppNavHost
+import com.naaammme.bbspace.playback.PipPlayback
+import com.naaammme.bbspace.playback.PlaybackHostViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlin.math.abs
@@ -55,11 +58,40 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var settingsNavigation: SettingsNavigation
 
+    // 二改新增：通过 viewModels() 获取播放宿主 VM（Activity scope，与 AppNavHost 内 hiltViewModel 同实例），
+    // 避免 @Inject 直接注入 @HiltViewModel（Hilt 禁止），供 PiP 回调读取播放状态
+    private val playbackHostViewModel: PlaybackHostViewModel by viewModels()
+
     private var updateDialog by mutableStateOf<AppUpdateDialogState?>(null)
 
     private var cachedDisplayModes: Array<Display.Mode>? = null
 
     private var pendingAppLink by mutableStateOf<WebLinkTarget?>(null)
+
+    /** 二改新增：离开应用时若在播放视频/直播且 PiP 开关已开启，进入原生画中画继续播放 */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (PipPlayback.isSupported() && playbackHostViewModel.shouldEnterPip()) {
+            buildCurrentPipParams()?.let { enterPictureInPictureMode(it) }
+        }
+    }
+
+    /** 二改新增：PiP 模式状态变化时同步给 PipPlayback 单例，驱动 PlaybackHost 切换渲染分支 */
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: android.content.res.Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        PipPlayback.updateInPip(isInPictureInPictureMode)
+    }
+
+    // 二改新增：直接从 Media3 Player 取 videoSize，避免扩展 sessionState
+    private fun buildCurrentPipParams(): android.app.PictureInPictureParams? {
+        val player = playbackHostViewModel.player.value
+        val w = player?.videoSize?.width ?: 0
+        val h = player?.videoSize?.height ?: 0
+        return PipPlayback.buildParams(this, w, h)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

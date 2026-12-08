@@ -33,6 +33,10 @@ class HomeViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState = _uiState.asStateFlow()
 
+    // 二改新增：首页推荐网格列数（竖屏/横屏），从 FeedPrefs 读取
+    val feedGridColumnsPortrait = feedPrefs.feedGridColumnsPortrait.stateIn(viewModelScope)
+    val feedGridColumnsLandscape = feedPrefs.feedGridColumnsLandscape.stateIn(viewModelScope)
+
     private var flush = 0
 
     private fun FeedItem.actionKey(): String {

@@ -114,6 +114,8 @@ internal fun Modifier.videoGestures(
     state: VideoGestureState,
     zoomState: VideoZoomState?,
     doubleTapSeekSec: Int,
+    sideSeekEnabled: Boolean,
+    locked: Boolean,
     onToggleControls: () -> Unit,
     onTogglePlay: () -> Unit,
     onSeekTo: (Long) -> Unit,
@@ -133,6 +135,8 @@ internal fun Modifier.videoGestures(
     onToggleFullscreen: () -> Unit = {},
 ): Modifier {
     val curDoubleTapSeekSec by rememberUpdatedState(doubleTapSeekSec)
+    val curSideSeekEnabled by rememberUpdatedState(sideSeekEnabled)
+    val curLocked by rememberUpdatedState(locked)
     val curToggleControls by rememberUpdatedState(onToggleControls)
     val curTogglePlay by rememberUpdatedState(onTogglePlay)
     val curSeekTo by rememberUpdatedState(onSeekTo)
@@ -206,8 +210,11 @@ internal fun Modifier.videoGestures(
                     }
                     if (event == null) {
                         phase = Phase.LongPress
-                        state.speedBadgeText = curStartSpeedUp()
-                        state.showSpeedBadge = true
+                        // 二改新增：锁定时禁用长按倍速
+                        if (!curLocked) {
+                            state.speedBadgeText = curStartSpeedUp()
+                            state.showSpeedBadge = true
+                        }
                         continue
                     }
 
@@ -236,13 +243,16 @@ internal fun Modifier.videoGestures(
                             Phase.Press -> {
                                 if (secondTap) {
                                     when {
-                                        zoneX < SIDE_GESTURE_ZONE -> {
+                                        // 二改新增：锁定时禁用双击手势（跳转/播放暂停）
+                                        curLocked -> Unit
+                                        // 二改：双击侧边跳转受开关控制，关闭时侧边双击走播放/暂停
+                                        curSideSeekEnabled && zoneX < SIDE_GESTURE_ZONE -> {
                                             val seekSec = curDoubleTapSeekSec
                                             val target = (curPositionMs() - seekSec * 1_000L).coerceAtLeast(0L)
                                             curSeekTo(target)
                                             state.showDoubleTap(DoubleTapHint.Seek(-seekSec))
                                         }
-                                        zoneX > RIGHT_GESTURE_ZONE_START -> {
+                                        curSideSeekEnabled && zoneX > RIGHT_GESTURE_ZONE_START -> {
                                             val seekSec = curDoubleTapSeekSec
                                             val target = (curPositionMs() + seekSec * 1_000L).coerceAtMost(curDurationMs())
                                             curSeekTo(target)
@@ -296,7 +306,10 @@ internal fun Modifier.videoGestures(
                             if (totalDelta.getDistance() >= slop) {
                                 val isHorizontal = abs(totalDelta.x) > abs(totalDelta.y)
                                 phase = Phase.Drag
-                                val dragType = when {
+                                // 二改新增：锁定时禁用所有拖动手势（进度/亮度/音量/全屏滑动）
+                                val dragType = if (curLocked) {
+                                    DragType.None
+                                } else when {
                                     isHorizontal -> DragType.Seek
                                     downPos.y <= topVerticalDragBlockPx -> DragType.None
                                     zoneX < SIDE_GESTURE_ZONE -> DragType.Brightness

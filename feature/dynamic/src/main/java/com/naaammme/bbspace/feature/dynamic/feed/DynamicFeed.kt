@@ -51,6 +51,8 @@ fun DynamicFeed(
     loadMoreError: String?,
     onRetryRefresh: () -> Unit,
     onRetryLoadMore: () -> Unit,
+    manualLoadMore: Boolean = false,
+    onManualLoadMore: () -> Unit = {},
     useInteractionIcon: Boolean = false, // 二改新增：交互栏图标化开关
     modifier: Modifier = Modifier
 ) {

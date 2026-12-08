@@ -28,6 +28,7 @@
             android:exported="true"
             android:label="@string/app_name"
             android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
             android:theme="@style/Theme.Bbspace">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -94,6 +95,11 @@
             android:name=".playback.PlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- 二改新增：PiP 菜单自定义按钮（快退/快进/暂停播放）的回调接收器 -->
+        <receiver
+            android:name=".playback.PipActionReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

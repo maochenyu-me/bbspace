@@ -22,6 +22,17 @@ class FeedSettingsViewModel @Inject constructor(
 
     val hdFeed = feedPrefs.hdFeed.stateIn(viewModelScope)
 
+    // 二改新增：首页推荐网格列数（竖屏/横屏）
+    val feedGridColumnsPortrait = feedPrefs.feedGridColumnsPortrait.stateIn(viewModelScope)
+    val feedGridColumnsLandscape = feedPrefs.feedGridColumnsLandscape.stateIn(viewModelScope)
+
+    // 二改新增：动态页最常访问用户栏开关
+    val dynamicUpList = feedPrefs.dynamicUpList.stateIn(viewModelScope)
+
+    fun updateDynamicUpList(enabled: Boolean) {
+        viewModelScope.launch { feedPrefs.dynamicUpList.set(enabled) }
+    }
+
     fun refreshHdFeedAvailable() {
         val available = checkAvailability()
         if (!available) {
@@ -38,6 +49,15 @@ class FeedSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             feedPrefs.hdFeed.set(enabled && available)
         }
+    }
+
+    // 二改新增：更新首页推荐网格列数（竖屏/横屏）
+    fun updateFeedGridColumnsPortrait(columns: Int) {
+        viewModelScope.launch { feedPrefs.feedGridColumnsPortrait.set(columns) }
+    }
+
+    fun updateFeedGridColumnsLandscape(columns: Int) {
+        viewModelScope.launch { feedPrefs.feedGridColumnsLandscape.set(columns) }
     }
 
     private fun checkAvailability(): Boolean {

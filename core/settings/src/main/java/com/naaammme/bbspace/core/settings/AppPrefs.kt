@@ -343,13 +343,19 @@ class PlaybackPrefs @Inject constructor(
     val bufferProfile = store.enum("buffer_profile", PlayerBufferProfile.FastStart)
     val backgroundPlayback = store.boolean("bg_play", true)
     val inAppMiniPlayer = store.boolean("in_app_mini_player", true)
+    // 二改新增：新版小窗开关（点按呼出控件+捏合缩放+记忆尺寸），默认关闭走原版
+    val newMiniPlayer = store.boolean("new_mini_player", false)
     val reportPlayback = store.boolean("report_playback", true)
     val preferSoftwareDecode = store.boolean("prefer_soft_dec", false)
     val decoderFallback = store.boolean("dec_fallback", true)
     val autoRotateFullscreen = store.boolean("auto_rotate_fullscreen", false)
     val autoPlay = store.boolean("auto_play", true)
     val gestureSpeed = store.float("gesture_speed", 2f, range = 0.25f..3f)
-    val doubleTapSeekSec = store.int("double_tap_seek_sec", 20, range = 1..20)
+    // 二改：双击侧边跳转秒数范围扩展至 1-600 秒，并新增独立启用开关
+    val doubleTapSeekSec = store.int("double_tap_seek_sec", 20, range = 1..600)
+    val doubleTapSideSeekEnabled = store.boolean("double_tap_side_seek_enabled", true)
+    // 二改新增：原生画中画（PiP）开关（默认关闭）
+    val pipEnabled = store.boolean("pip_enabled", false)
     // 二改新增：画面中部竖向滑动切换全屏开关（默认关闭）
     val centerSwipeFullscreenEnabled = store.boolean("center_swipe_fullscreen_enabled", false)
     // 二改新增：全屏滑动手势方向反转（默认非全屏上滑进全屏/全屏下滑退出，开启后反过来）
@@ -481,6 +487,11 @@ class FeedPrefs @Inject constructor(
     val teenagersMode = store.boolean("teenagers_mode", false)
     val teenagersAge = store.int("teenagers_age", DEFAULT_TEENAGERS_AGE, range = MIN_TEENAGERS_AGE..MAX_TEENAGERS_AGE)
     val interestDone = store.boolean(INTEREST_DONE_KEY, false)
+    // 二改新增：首页推荐网格列数（竖屏/横屏独立，范围 1-5）
+    val feedGridColumnsPortrait = store.int("feed_grid_columns_portrait", DEFAULT_FEED_GRID_COLUMNS_PORTRAIT, range = MIN_FEED_GRID_COLUMNS..MAX_FEED_GRID_COLUMNS)
+    val feedGridColumnsLandscape = store.int("feed_grid_columns_landscape", DEFAULT_FEED_GRID_COLUMNS_LANDSCAPE, range = MIN_FEED_GRID_COLUMNS..MAX_FEED_GRID_COLUMNS)
+    // 二改新增：动态页最常访问用户栏开关（默认开启）
+    val dynamicUpList = store.boolean("dynamic_up_list", true)
 
     suspend fun readRequestSettings(): RequestSettings = store.read {
         RequestSettings(
@@ -504,6 +515,11 @@ class FeedPrefs @Inject constructor(
         const val DEFAULT_TEENAGERS_AGE = 16
         const val MIN_TEENAGERS_AGE = 1
         const val MAX_TEENAGERS_AGE = 17
+        // 二改新增：首页推荐网格列数范围与默认值
+        const val MIN_FEED_GRID_COLUMNS = 1
+        const val MAX_FEED_GRID_COLUMNS = 5
+        const val DEFAULT_FEED_GRID_COLUMNS_PORTRAIT = 2
+        const val DEFAULT_FEED_GRID_COLUMNS_LANDSCAPE = 4
     }
 }
 

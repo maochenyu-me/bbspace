@@ -43,6 +43,14 @@ class VideoViewModel @Inject constructor(
     val doubleTapSeekSec: StateFlow<Int> =
         playbackPrefs.doubleTapSeekSec.stateIn(viewModelScope)
 
+    // 二改新增：双击侧边跳转启用开关
+    val doubleTapSideSeekEnabled: StateFlow<Boolean> =
+        playbackPrefs.doubleTapSideSeekEnabled.stateIn(viewModelScope)
+
+    // 二改新增：长按临时倍速状态（松手恢复用）
+    private var gestureSpeedActive = false
+    private var speedBeforeGesture = 1f
+
     // 二改新增：中部滑动切换全屏开关 + 方向反转
     val centerSwipeFullscreenEnabled: StateFlow<Boolean> =
         playbackPrefs.centerSwipeFullscreenEnabled.stateIn(viewModelScope)
@@ -112,7 +120,27 @@ class VideoViewModel @Inject constructor(
     }
 
     fun setSpeed(speed: Float) {
+        // 二改：手动选倍速优先于长按临时倍速，选中后松手不再恢复旧值
+        gestureSpeedActive = false
         playbackController.setSpeed(speed)
+    }
+
+    // 二改新增：长按临时倍速开始，直接读播放器实时倍速作为恢复基准，
+    // 避免 state.speed 经重组链路滞后导致连续快速长按时松手倍速卡住
+    fun startGestureSpeed(gestureSpeed: Float) {
+        if (!gestureSpeedActive) {
+            gestureSpeedActive = true
+            speedBeforeGesture = playbackController.player.value
+                ?.playbackParameters?.speed ?: 1f
+        }
+        playbackController.setSpeed(gestureSpeed)
+    }
+
+    // 二改新增：长按临时倍速结束，恢复到长按前的实时倍速
+    fun stopGestureSpeed() {
+        if (!gestureSpeedActive) return
+        gestureSpeedActive = false
+        playbackController.setSpeed(speedBeforeGesture)
     }
 
     fun setSleepTimer(durationMs: Long?) {

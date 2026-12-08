@@ -52,6 +52,12 @@ fun PlaybackHost(
     val target = sessionState.target
     val backgroundPlaybackEnabled by playbackHostViewModel.backgroundPlaybackEnabled.collectAsStateWithLifecycle()
     val miniPlayerAvailable by playbackHostViewModel.miniPlayerAvailable.collectAsStateWithLifecycle()
+    // 二改修复：订阅新小窗开关，Compose 里直接读 .value 不触发重组，导致开关改了 UI 不更新
+    val newMiniPlayerEnabled by playbackHostViewModel.newMiniPlayerEnabled.collectAsStateWithLifecycle()
+
+    // 二改新增：原生画中画模式判断
+    val isInPip = PipPlayback.isInPip
+
     DisposableEffect(procOwner, target, backgroundPlaybackEnabled) {
         if (target == null || backgroundPlaybackEnabled) {
             return@DisposableEffect onDispose { }
@@ -69,6 +75,34 @@ fun PlaybackHost(
             lifecycle.removeObserver(obs)
         }
     }
+
+    // 二改新增：PiP 模式下只渲染播放器（整个窗口作为系统画中画内容）
+    if (isInPip) {
+        // 画中画内已无播放目标：把任务退到后台，退出画中画窗口
+        // 二改修复：PiP 内不渲染自定义按钮，交给系统 PiP 控件
+        // （右上角关闭/展开 + MediaSession 驱动的播放/暂停），参考 BiliPai isInPipMode 隐藏控件
+        val pipTarget = target
+        if (pipTarget != null) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                InAppMiniPlayer(
+                    player = player,
+                    target = pipTarget,
+                    sessionState = sessionState,
+                    onExpand = onExpand,
+                    onTogglePlay = onTogglePlay,
+                    onClose = onClose
+                )
+            }
+        } else {
+            val act = androidx.activity.compose.LocalActivity.current
+            LaunchedEffect(pipTarget) {
+                act?.moveTaskToBack(true)
+            }
+        }
+        return
+    }
+
+    // 二改新增：从 PiP 退出时跳过进入动画，避免闪烁
     var prevMode by remember { mutableStateOf(mode) }
     LaunchedEffect(mode) { prevMode = mode }
     val skipEnter = mode == PlaybackHostMode.Expanded && prevMode == PlaybackHostMode.Mini
@@ -119,17 +153,49 @@ fun PlaybackHost(
             miniPlayerAvailable &&
             curTarget != null
         ) {
-            DraggableMiniPlayerHost(
-                modifier = modifier
-            ) {
-                InAppMiniPlayer(
-                    player = player,
-                    target = curTarget,
-                    sessionState = sessionState,
-                    onExpand = onExpand,
-                    onTogglePlay = onTogglePlay,
-                    onClose = onClose
-                )
+            // 二改修复：按「新版小窗」开关决定渲染新版（捏合缩放+记忆尺寸）还是原版小窗
+            if (newMiniPlayerEnabled) {
+                // 新版宿主需跟随视频实际画面比例，直接从 Media3 Player.videoSize 取
+                val playerInstance = player
+                val videoSize = playerInstance?.videoSize
+                val videoAspectRatio = if (videoSize != null && videoSize.width > 0 && videoSize.height > 0) {
+                    videoSize.width.toFloat() / videoSize.height.toFloat()
+                } else {
+                    16f / 9f
+                }
+                DraggableMiniPlayerHostV2(
+                    videoAspectRatio = videoAspectRatio,
+                    modifier = modifier
+                ) {
+                    InAppMiniPlayerV2(
+                        player = player,
+                        target = curTarget,
+                        sessionState = sessionState,
+                        onExpand = onExpand,
+                        onTogglePlay = onTogglePlay,
+                        onClose = onClose
+                    )
+                }
+            } else {
+                DraggableMiniPlayerHost(
+                    modifier = modifier,
+                    controls = {
+                        InAppMiniPlayerControls(
+                            sessionState = sessionState,
+                            onTogglePlay = onTogglePlay,
+                            onClose = onClose
+                        )
+                    }
+                ) {
+                    InAppMiniPlayer(
+                        player = player,
+                        target = curTarget,
+                        sessionState = sessionState,
+                        onExpand = onExpand,
+                        onTogglePlay = onTogglePlay,
+                        onClose = onClose
+                    )
+                }
             }
         }
     }

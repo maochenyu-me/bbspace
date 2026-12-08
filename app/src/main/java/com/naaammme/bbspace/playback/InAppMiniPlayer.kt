@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,17 +16,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
@@ -56,25 +52,6 @@ internal fun InAppMiniPlayer(
             setKeepContentOnPlayerReset(true)
         }
     }
-    val title = when (target) {
-        is StreamPlaybackTarget.Video -> {
-            sessionState.title.takeIf(String::isNotBlank) ?: "视频播放"
-        }
-
-        is StreamPlaybackTarget.Live -> {
-            target.route.title?.takeIf(String::isNotBlank)
-                ?: "直播间 ${target.route.roomId}"
-        }
-    }
-    val subtitle = when (target) {
-        is StreamPlaybackTarget.Video -> {
-            sessionState.subtitle.orEmpty()
-        }
-
-        is StreamPlaybackTarget.Live -> {
-            target.route.ownerName.orEmpty()
-        }
-    }
     val liveCover = (target as? StreamPlaybackTarget.Live)?.route?.cover
 
     DisposableEffect(playerView) {
@@ -84,95 +61,64 @@ internal fun InAppMiniPlayer(
     }
 
     Surface(
-        modifier = Modifier
-            .fillMaxSize()
-            .clickable(onClick = onExpand),
+        modifier = Modifier.fillMaxSize(),
         shape = MaterialTheme.shapes.large,
         color = Color.Black
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            // 二改修复：点击扩大绑在视频层本身，按钮放上层不再被拦截
             AndroidView(
                 factory = { playerView },
                 update = { view ->
                     PlayerViewTargetBinder.bind(view, player)
                     view.keepScreenOn = sessionState.playWhenReady
                 },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable { onExpand() }
             )
             if (!sessionState.hasRenderedFirstFrame && !liveCover.isNullOrBlank()) {
                 BiliAsyncImage(
                     url = liveCover,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable { onExpand() },
                     variant = BiliImageVariant.Banner
                 )
             }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.72f)
-                            )
-                        )
-                    )
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(end = 72.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    if (target is StreamPlaybackTarget.Live) {
-                        Text(
-                            text = "直播",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White
-                        )
-                    }
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (subtitle.isNotBlank()) {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.84f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onTogglePlay) {
-                        Icon(
-                            imageVector = if (sessionState.isPlaying) AppIcons.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (sessionState.isPlaying) "暂停" else "播放",
-                            tint = Color.White
-                        )
-                    }
-                    IconButton(onClick = onClose) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "关闭",
-                            tint = Color.White
-                        )
-                    }
-                }
-            }
+        }
+    }
+}
+
+// 二改新增：小窗控制按钮（暂停 + 关闭），由 DraggableMiniPlayerHost 的
+// controls 槽位渲染，放在 draggable 层之外避免拖动手势拦截按钮点击
+@Composable
+internal fun InAppMiniPlayerControls(
+    sessionState: StreamPlaybackSessionState,
+    onTogglePlay: () -> Unit,
+    onClose: () -> Unit
+) {
+    // 二改修复：Row 不占满整层，只让按钮区域可点，空白处仍可点扩大
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        IconButton(onClick = onTogglePlay) {
+            Icon(
+                imageVector = if (sessionState.isPlaying) AppIcons.Pause else Icons.Default.PlayArrow,
+                contentDescription = if (sessionState.isPlaying) "暂停" else "播放",
+                tint = Color.White
+            )
+        }
+        IconButton(onClick = onClose) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "关闭",
+                tint = Color.White
+            )
         }
     }
 }

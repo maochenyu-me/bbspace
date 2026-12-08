@@ -20,7 +20,7 @@ class PlaybackHostViewModel @Inject constructor(
     private val video: VideoPlaybackController,
     private val live: LivePlaybackController,
     private val ownership: PlaybackOwnership,
-    playbackPrefs: PlaybackPrefs
+    private val playbackPrefs: PlaybackPrefs
 ) : ViewModel() {
 
     val player = combine(video.player, live.player) { videoPlayer, livePlayer ->
@@ -107,6 +107,25 @@ class PlaybackHostViewModel @Inject constructor(
         if (!miniPlayerAvailable.value) return
         if (currentTarget == null) return
         _hostMode.value = PlaybackHostMode.Mini
+    }
+
+    // 二改新增：原生画中画开关（从设置读取）
+    val pipEnabled = playbackPrefs.pipEnabled.stateIn(viewModelScope)
+
+    // 二改新增：新版小窗开关（从设置读取），开启后用点按呼出控件+捏合缩放+记忆尺寸的新版效果
+    val newMiniPlayerEnabled = playbackPrefs.newMiniPlayer.stateIn(viewModelScope)
+
+    /**
+     * 二改新增：离开应用时是否应进入原生画中画。
+     * 播放宿主可见（全屏或小窗）+ 开关已开启 + 有正在播放的目标。
+     * 二改修复：pipEnabled 用 stateIn(Lazily) 时回调里读 .value 永远是初始值 false（无订阅不更新），
+     * 改用 prefs.pipEnabled.current 同步读取（基于 Eagerly 启动的 prefsState）。
+     */
+    fun shouldEnterPip(): Boolean {
+        return _hostMode.value != PlaybackHostMode.Hidden &&
+            currentTarget != null &&
+            sessionState.value.playWhenReady &&
+            playbackPrefs.pipEnabled.current
     }
 
     fun togglePlayPause() {

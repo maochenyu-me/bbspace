@@ -51,6 +51,7 @@ private class SettleJobHolder {
 @Composable
 internal fun DraggableMiniPlayerHost(
     modifier: Modifier = Modifier,
+    controls: @Composable () -> Unit = {},
     content: @Composable () -> Unit
 ) {
     BoxWithConstraints(
@@ -245,7 +246,22 @@ internal fun DraggableMiniPlayerHost(
                     }
                 )
         ) {
+            // 二改修复：draggable2D 在 Initial 阶段消费事件会拦截子级按钮，
+            // 故 content（视频）留在 draggable 层，按钮改由 controls 槽位在兄弟层渲染
             content()
+        }
+
+        // 二改新增：控制按钮层，与 draggable Box 同位置同大小但不受拖动手势拦截
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    translationX = if (offsetX.isNaN()) maxVisibleXPx else offsetX
+                    translationY = if (offsetY.isNaN()) initialYOffsetPx else offsetY
+                }
+                .width(miniPlayerWidth)
+                .aspectRatio(miniPlayerAspectRatio)
+        ) {
+            controls()
         }
     }
 }
