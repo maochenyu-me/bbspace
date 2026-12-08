@@ -135,6 +135,10 @@ class SettingStore @Inject constructor(
             value.takeUnless(Float::isNaN)?.coerceIn(range) ?: default
         }
 
+    // 二改新增：String 类型设置，用于存储逗号分隔的首页 tab 顺序
+    internal fun string(key: String, default: String): Setting<String> =
+        createSetting(stringPreferencesKey(key), default)
+
     internal inline fun <reified E : Enum<E>> enum(key: String, default: E): Setting<E> =
         enum(key, default, enumEntries<E>())
 
@@ -490,6 +494,16 @@ class FeedPrefs @Inject constructor(
     // 二改新增：首页推荐网格列数（竖屏/横屏独立，范围 1-5）
     val feedGridColumnsPortrait = store.int("feed_grid_columns_portrait", DEFAULT_FEED_GRID_COLUMNS_PORTRAIT, range = MIN_FEED_GRID_COLUMNS..MAX_FEED_GRID_COLUMNS)
     val feedGridColumnsLandscape = store.int("feed_grid_columns_landscape", DEFAULT_FEED_GRID_COLUMNS_LANDSCAPE, range = MIN_FEED_GRID_COLUMNS..MAX_FEED_GRID_COLUMNS)
+
+    // 二改新增：首页 tab 展示开关（FM/推荐/热门/直播/专栏），推荐固定开启
+    val homeTabListen = store.boolean("home_tab_show_listen", true)
+    val homeTabRecommend = store.boolean("home_tab_show_recommend", true)
+    val homeTabPopular = store.boolean("home_tab_show_popular", true)
+    val homeTabLive = store.boolean("home_tab_show_live", true)
+    val homeTabArticle = store.boolean("home_tab_show_article", true)
+
+    // 二改新增：首页 tab 顺序，逗号分隔的 tab 名称列表（推荐可移动但不可隐藏）
+    val homeTabOrder = store.string("home_tab_order", "LISTEN,RECOMMEND,POPULAR,LIVE,ARTICLE")
 
     suspend fun readRequestSettings(): RequestSettings = store.read {
         RequestSettings(

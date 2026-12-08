@@ -45,14 +45,13 @@ import com.naaammme.bbspace.feature.home.article.HomeArticlePage
 import com.naaammme.bbspace.feature.home.interest.InterestDialog
 import com.naaammme.bbspace.feature.home.listen.ListenHomePage
 import com.naaammme.bbspace.feature.home.live.HomeLivePage
+import com.naaammme.bbspace.feature.home.popular.HomePopularPage
 import com.naaammme.bbspace.feature.home.video.HomeVideoPage
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-private val homeTabs = listOf("FM", "推荐", "直播", "专栏")
 private val homeProfileAvatarSize = 38.dp
 private val homeProfileIconSize = 24.dp
-private const val homeDefaultPage = 1
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -67,13 +66,31 @@ fun HomeScreen(
     // 二改新增：按横竖屏读取首页推荐网格列数设置
     val feedGridColumnsPortrait by viewModel.feedGridColumnsPortrait.collectAsStateWithLifecycle()
     val feedGridColumnsLandscape by viewModel.feedGridColumnsLandscape.collectAsStateWithLifecycle()
+    // 二改新增：首页 tab 列表按设置动态生成，推荐固定显示
+    val homeTabs by viewModel.homeTabs.collectAsStateWithLifecycle()
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val feedGridColumns = if (isLandscape) feedGridColumnsLandscape else feedGridColumnsPortrait
     LaunchedEffect(Unit) {
         viewModel.refreshPageAction()
     }
-    val pagerState = rememberPagerState(initialPage = homeDefaultPage, pageCount = { homeTabs.size })
-    val scope = rememberCoroutineScope()
+    // 二改新增：默认定位到「推荐」tab；tab 列表变化时用 key() 重建 pager，避免索引越界
+    val initialPage = homeTabs.indexOf(HomeTab.RECOMMEND).coerceAtLeast(0)
+    androidx.compose.runtime.key(homeTabs) {
+        val pagerState = rememberPagerState(
+            initialPage = initialPage,
+            pageCount = { homeTabs.size }
+        )
+        HomePagerContent(
+            pagerState = pagerState,
+            homeTabs = homeTabs,
+            state = state,
+            feedGridColumns = feedGridColumns,
+            onNavigateToSearch = onNavigateToSearch,
+            onNavigateToProfile = onNavigateToProfile,
+            profileAvatar = profileAvatar,
+            viewModel = viewModel
+        )
+    }
 
     state.interestChoose?.let { interestChoose ->
         InterestDialog(
@@ -82,12 +99,30 @@ fun HomeScreen(
             onConfirm = { id, result, posIds -> viewModel.submitInterest(id, result, posIds) }
         )
     }
+}
+
+// 二改新增：HomeScreen 的 pager 内容，隔离 pagerState 便于 tab 列表变化时按 key 重建
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun HomePagerContent(
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    homeTabs: List<HomeTab>,
+    state: HomeUiState,
+    feedGridColumns: Int,
+    onNavigateToSearch: () -> Unit,
+    onNavigateToProfile: () -> Unit,
+    profileAvatar: String?,
+    viewModel: HomeViewModel
+) {
+    val navigator = LocalContentNavigator.current
+    val scope = rememberCoroutineScope()
 
     CollapsingTopBarScaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = { scrollBehavior ->
             HomeTopBar(
                 scrollBehavior = scrollBehavior,
+                tabs = homeTabs,
                 selectedIndex = pagerState.currentPage,
                 onNavigateToSearch = onNavigateToSearch,
                 onNavigateToProfile = onNavigateToProfile,
@@ -104,14 +139,15 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) { page ->
-            when (page) {
-                0 -> ListenHomePage(
-                    isActive = pagerState.currentPage == page,
+            val isActive = pagerState.currentPage == page
+            when (homeTabs.getOrNull(page)) {
+                HomeTab.LISTEN -> ListenHomePage(
+                    isActive = isActive,
                     columns = feedGridColumns,
                     onItemClick = navigator::openListen
                 )
 
-                1 -> HomeVideoPage(
+                HomeTab.RECOMMEND -> HomeVideoPage(
                     items = state.items,
                     isRefreshing = state.isRefreshing,
                     isLoadingMore = state.isLoadingMore,
@@ -127,15 +163,22 @@ fun HomeScreen(
                     onToastShown = viewModel::consumeToast
                 )
 
-                2 -> HomeLivePage(
-                    isActive = pagerState.currentPage == page,
+                HomeTab.POPULAR -> HomePopularPage(
+                    isActive = isActive,
                     columns = feedGridColumns
                 )
 
-                else -> HomeArticlePage(
-                    isActive = pagerState.currentPage == page,
+                HomeTab.LIVE -> HomeLivePage(
+                    isActive = isActive,
                     columns = feedGridColumns
                 )
+
+                HomeTab.ARTICLE -> HomeArticlePage(
+                    isActive = isActive,
+                    columns = feedGridColumns
+                )
+
+                else -> {}
             }
         }
     }
@@ -145,6 +188,8 @@ fun HomeScreen(
 @Composable
 private fun HomeTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
+    // 二改新增：tab 标签列表由设置驱动
+    tabs: List<HomeTab>,
     selectedIndex: Int,
     onNavigateToSearch: () -> Unit,
     onNavigateToProfile: () -> Unit,
@@ -218,8 +263,9 @@ private fun HomeTopBar(
                 )
             }
         }
+        // 二改新增：tab 标签由 tabs 列表映射，推荐固定显示
         FilledTabRow(
-            tabs = homeTabs,
+            tabs = tabs.map(HomeTab::label),
             selectedIndex = selectedIndex,
             onSelect = onSelectTab,
             modifier = Modifier

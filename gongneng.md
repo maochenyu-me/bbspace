@@ -421,3 +421,60 @@
 - 上游 `naaammme/bbspace` 未实现 PiP、动态分类、首页列数设置、播放器锁定、新版小窗（2026-12-07 核对）
 - 上游有 `doubleTapSeekSec` 但范围 1-20 秒，本仓库扩展至 1-600 秒并新增独立开关
 
+---
+
+## 首页 Tab 自定义 + 热门 tab（feat/home-tab-custom，2026-12-08）
+
+### 新增文件
+
+| 文件 | 位置 | 说明 |
+|------|------|------|
+| `PopularVideo.kt` | `core/model/.../core/model/video/` | 热门视频数据类（aid/bvid/cid/title/cover/duration/owner/stat 等） |
+| `PopularRepository.kt` | `core/video/.../core/video/` | 热门仓库，调用 `GET x/web-interface/popular?pn=&ps=`（无需 WBI 签名，走 `BiliRestClient.getPlain`），解析 `data.list[]` |
+| `HomeTab.kt` | `feature/home/.../feature/home/` | tab 类型枚举：LISTEN/RECOMMEND（固定）/POPULAR/LIVE/ARTICLE |
+| `HomePopularUiState.kt` | `feature/home/.../feature/home/popular/` | 热门页状态：items/isRefreshing/isLoadingMore/hasMore/errorMessage |
+| `HomePopularViewModel.kt` | `feature/home/.../feature/home/popular/` | 热门页 VM，调 `PopularRepository.fetchPopularPage()`，懒加载 `ensureLoaded()` |
+| `HomePopularPage.kt` | `feature/home/.../feature/home/popular/` | 热门 tab 页面，`AdaptiveMediaGrid` 展示；点击 `openVideo(VideoTarget.Ugc)` |
+| `HomeTabSettingsViewModel.kt` | `feature/settings/.../feature/settings/homeTab/` | 管理 5 个 tab 显隐开关 + 顺序（`moveUp/moveDown`、`tabOrder` StateFlow、持久化 `homeTabOrder`） |
+| `HomeTabSettingsScreen.kt` | `feature/settings/.../feature/settings/homeTab/` | 独立设置页，每行含显隐开关 + 上移/下移按钮；推荐开关锁定为开但可移动排序 |
+
+### 改动文件
+
+| 文件 | 位置 | 改动内容 |
+|------|------|----------|
+| `AppPrefs.kt` | `core/settings/` | `FeedPrefs` 新增 5 个 boolean 设置：`homeTabListen/Recommend/Popular/Live/Article`，默认全 `true`；推荐开关仅用于状态存储，UI 锁定。另加 `homeTabOrder`（String，逗号分隔 tab 名，默认 `"LISTEN,RECOMMEND,POPULAR,LIVE,ARTICLE"`）控制顺序 |
+| `HomeScreen.kt` | `feature/home/` | tab 列表改为动态（从 `homeTabs` Flow 取），`rememberPagerState` 用 `key(homeTabs)` 包裹防止索引越界；抽出 `HomePagerContent` 子组件隔离 pager；`FilledTabRow` 标签由 `HomeTab.label` 映射 |
+| `HomeViewModel.kt` | `feature/home/` | 新增 `homeTabs: StateFlow<List<HomeTab>>`，用 `combine` 4 个 Flow 动态生成 tab 列表，推荐固定 |
+| `build.gradle.kts` | `feature/home/` | 新增 `implementation(project(":core:video"))`，热门页依赖 `PopularRepository` |
+| `AppearanceSettingsScreen.kt` | `feature/settings/.../appearance/` | 顶部新增"首页 Tab"入口卡片（`SettingActionCard`），点击跳转 `HOME_TAB_ROUTE` |
+| `SettingsNavigation.kt` | `feature/settings/.../navigation/` | 新增 `HOME_TAB_ROUTE = "settings/home_tab"` 常量；注册 `composable(HOME_TAB_ROUTE)`；`APPEARANCE_ROUTE` 加 `onNavigateToHomeTab` 回调 |
+| `AppPrefs.kt`（SettingStore） | `core/settings/` | `SettingStore` 新增 `internal fun string(key, default): Setting<String>` 创建方法（`createSetting` 默认恒等 normalize），供 `homeTabOrder` 使用 |
+
+### tab 顺序与固定规则
+
+```
+默认顺序：FM (LISTEN) → 推荐 (RECOMMEND) → 热门 (POPULAR) → 直播 (LIVE) → 专栏 (ARTICLE)
+```
+
+- **顺序可调**：「外观设计 → 首页 Tab」页每个 tab 行右侧有上移/下移箭头，点击交换相邻项，顺序持久化到 `FeedPrefs.homeTabOrder`（逗号分隔的 tab name 字符串）
+- 推荐固定显示（开关锁定为开、不可隐藏），但**位置可移动**
+- 其余 4 个 tab 可单独开关显隐 + 调整顺序
+- `HomeViewModel.homeTabs` 按 `homeTabOrder` 排列，过滤掉被隐藏的 tab，再补入 orderStr 缺失的新增 tab
+- tab 列表变化时 `key(homeTabs)` 重建 pager，`initialPage` 重定位到推荐
+
+### 热门接口
+
+- 端点：`GET https://api.bilibili.com/x/web-interface/popular?pn={page}&ps=30`
+- 无需 WBI 签名，走 `BiliRestClient.getPlain`（与 hotword 接口同风格）
+- 响应解析：`data.list[]` → `PopularVideo`（aid/bvid/cid/title/pic/duration/pubdate/owner.{mid,name,face}/stat.{view,danmaku}/tid/tname）
+- 参考：BiliPai `VideoCatalogRepository.getPopularVideos`
+
+### 上游合并注意
+
+1. `core/settings/AppPrefs.kt` 的 `FeedPrefs` 又新增 6 个成员（5 个 `home_tab_show_*` boolean + `homeTabOrder` string），`SettingStore` 新增 `string()` 方法；若上游也改 `FeedPrefs`/`SettingStore` 需对比合并
+2. `feature/home/HomeScreen.kt` 结构重构（抽出 `HomePagerContent`），上游若也改首页结构需仔细对比
+3. `feature/home/HomeViewModel.kt` `homeTabs` 为 5-flow `combine`（含 `homeTabOrder`），上游若也改该 VM 需合并
+4. `feature/settings/.../navigation/SettingsNavigation.kt` 新增路由和 import，上游若也加设置页需合并
+5. `feature/home/build.gradle.kts` 新增 `core:video` 依赖，上游若也改该依赖需合并
+6. `feature/settings/.../homeTab/HomeTabSettingsScreen.kt` 用到 `KeyboardArrowUp/Down`（`material-icons-core` 基础集合，已 `api` 引入），无需额外依赖
+
