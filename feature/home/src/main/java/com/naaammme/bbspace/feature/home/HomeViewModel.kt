@@ -12,7 +12,11 @@ import com.naaammme.bbspace.core.model.ThreePointReason
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,6 +40,34 @@ class HomeViewModel @Inject constructor(
     // 二改新增：首页推荐网格列数（竖屏/横屏），从 FeedPrefs 读取
     val feedGridColumnsPortrait = feedPrefs.feedGridColumnsPortrait.stateIn(viewModelScope)
     val feedGridColumnsLandscape = feedPrefs.feedGridColumnsLandscape.stateIn(viewModelScope)
+
+    // 二改新增：首页 tab 列表，按设置动态生成；推荐固定显示；顺序由 homeTabOrder 控制
+    val homeTabs: StateFlow<List<HomeTab>> = combine(
+        feedPrefs.homeTabListen.flow,
+        feedPrefs.homeTabPopular.flow,
+        feedPrefs.homeTabLive.flow,
+        feedPrefs.homeTabArticle.flow,
+        feedPrefs.homeTabOrder.flow
+    ) { listen, popular, live, article, orderStr ->
+        val visibilityMap = mapOf(
+            HomeTab.LISTEN.name to listen,
+            HomeTab.RECOMMEND.name to true,
+            HomeTab.POPULAR.name to popular,
+            HomeTab.LIVE.name to live,
+            HomeTab.ARTICLE.name to article
+        )
+        val orderNames = orderStr.split(",").map { it.trim() }
+        val ordered = orderNames.mapNotNull { name ->
+            HomeTab.entries.firstOrNull { it.name == name }
+        }.filter { visibilityMap[it.name] == true }
+        // 补入 orderStr 中缺失的 tab（新版本新增 tab 时旧存储里没有）
+        val missing = HomeTab.entries.filter { it !in ordered && (visibilityMap[it.name] ?: true) }
+        ordered + missing
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = HomeTab.entries
+    )
 
     private var flush = 0
 

@@ -31,6 +31,8 @@ dependencies {
     implementation(project(":core:feed"))
     implementation(project(":core:listen"))
     implementation(project(":core:live"))
+    // 二改新增：热门 tab 依赖 core:video 的 PopularRepository
+    implementation(project(":core:video"))
     implementation(project(":core:settings"))
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))

@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.naaammme.bbspace.core.designsystem.component.SettingsPageScaffold
+import com.naaammme.bbspace.core.designsystem.component.SettingActionCard
 import com.naaammme.bbspace.core.designsystem.component.bindSetting
 import com.naaammme.bbspace.core.designsystem.theme.PresetColors
 import com.naaammme.bbspace.core.model.AnimationSpeed
@@ -46,9 +47,19 @@ import kotlin.math.roundToInt
 @Composable
 fun AppearanceSettingsScreen(
     onBack: () -> Unit,
-    prefs: AppearancePrefs
+    prefs: AppearancePrefs,
+    // 二改新增：跳转首页 Tab 设置页回调
+    onNavigateToHomeTab: () -> Unit = {}
 ) {
     SettingsPageScaffold(title = "外观设计", onBack = onBack) {
+        // 二改新增：首页 Tab 展示数量入口卡片，进入独立设置页
+        item(key = "home_tab") {
+            SettingActionCard(
+                title = "首页 Tab",
+                subtitle = "选择显示哪些 tab，推荐固定显示",
+                onClick = onNavigateToHomeTab
+            )
+        }
         item(key = "theme_mode") {
             SettingChoiceChips(
                 title = "主题模式",
