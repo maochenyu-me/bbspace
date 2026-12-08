@@ -349,20 +349,17 @@
 
 ---
 
-### 5. 动态页分类页签（全部/视频/专栏）+ 最常访问用户栏开关
+### 5. 动态页分类页签（全部/视频/专栏）
 
 **功能说明**：
 - 动态页顶部新增「全部/视频/专栏」页签，横向 Pager 滑动切换
 - 视频页签只显示 `DynamicBody.Archive`，专栏页签只显示 `DynamicBody.Article`
 - 筛选页签连续 6 次自动加载无新增时停止，提供手动续载按钮
-- 新增「动态页最常访问用户栏」开关（默认开启）
+- 最常访问用户栏为上游原有功能，未二改（上游已实现，不再加开关）
 
 **修改文件**：
-- `feature/dynamic/.../DynamicScreen.kt`：重构为 `HorizontalPager` 三页签；按 `DynamicBody` 类型筛选各页签；`MAX_STALE_AUTO_LOADS = 6` 保护；新增 `DynamicTabPage` 组件
-- `feature/dynamic/.../DynamicViewModel.kt`：注入 `FeedPrefs` 读取 `dynamicUpList` 开关；新增 `showUpList: Boolean`
+- `feature/dynamic/.../DynamicScreen.kt`：重构为 `HorizontalPager` 三页签；按 `DynamicBody` 类型筛选各页签；`MAX_STALE_AUTO_LOADS = 6` 保护；新增 `DynamicTabPage` 组件；用户栏仅在「全部」页签显示
 - `feature/dynamic/.../DynamicFeed.kt`：新增 `manualLoadMore: Boolean`、`onManualLoadMore: () -> Unit` 参数；末尾新增手动续载按钮
-- `core/settings/.../AppPrefs.kt`：`FeedPrefs` 新增 `dynamicUpList: Boolean`（默认 true）
-- `feature/settings/.../FeedSettingsScreen.kt`：新增「动态页最常访问用户」`SettingSwitchCard`
 
 ---
 
@@ -415,7 +412,7 @@
 4. **`feature/dynamic/.../DynamicScreen.kt` 大幅重构**：从单列表改为 `HorizontalPager` 三页签，上游若也重构该页需对比合并
 5. **`app/.../MainActivity.kt` 新增 PiP 回调**：`onUserLeaveHint()`、`onPictureInPictureModeChanged()`、`@Inject playbackHostViewModel`，上游若也加 PiP 需对比
 6. **新增 6 个文件**（PiP 3 个 + 新版小窗 2 个 + 图标 4 个 XML）：完全新增无冲突
-7. **`feature/settings/.../FeedSettingsScreen.kt` 多处新增 UI**：列数卡片+动态页最常访问开关，上游若也改该页需对比
+7. **`feature/settings/.../FeedSettingsScreen.kt` 多处新增 UI**：列数卡片，上游若也改该页需对比
 
 ---
 

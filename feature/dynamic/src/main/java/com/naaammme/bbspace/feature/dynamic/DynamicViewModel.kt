@@ -20,14 +20,10 @@ import kotlinx.coroutines.launch
 class DynamicViewModel @Inject constructor(
     private val authRepo: AuthRepository,
     private val repo: DynamicRepository,
-    appearancePrefs: com.naaammme.bbspace.core.settings.AppearancePrefs, // 二改新增：注入外观偏好，读取交互栏图标化开关
-    feedPrefs: com.naaammme.bbspace.core.settings.FeedPrefs // 二改新增：注入推荐偏好，读取动态页最常访问用户栏开关
+    appearancePrefs: com.naaammme.bbspace.core.settings.AppearancePrefs // 二改新增：注入外观偏好，读取交互栏图标化开关
 ) : ViewModel() {
     // 二改新增：交互栏图标化开关，供 UI 层渲染判断
     val useInteractionIcon: Boolean = appearancePrefs.useInteractionIcon.current
-
-    // 二改新增：动态页最常访问用户栏开关
-    val showUpList: Boolean = feedPrefs.dynamicUpList.current
 
     private val _uiState = MutableStateFlow(
         DynamicUiState(isLoggedIn = authRepo.currentMidFlow.value > 0)

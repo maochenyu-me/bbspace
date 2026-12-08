@@ -490,8 +490,6 @@ class FeedPrefs @Inject constructor(
     // 二改新增：首页推荐网格列数（竖屏/横屏独立，范围 1-5）
     val feedGridColumnsPortrait = store.int("feed_grid_columns_portrait", DEFAULT_FEED_GRID_COLUMNS_PORTRAIT, range = MIN_FEED_GRID_COLUMNS..MAX_FEED_GRID_COLUMNS)
     val feedGridColumnsLandscape = store.int("feed_grid_columns_landscape", DEFAULT_FEED_GRID_COLUMNS_LANDSCAPE, range = MIN_FEED_GRID_COLUMNS..MAX_FEED_GRID_COLUMNS)
-    // 二改新增：动态页最常访问用户栏开关（默认开启）
-    val dynamicUpList = store.boolean("dynamic_up_list", true)
 
     suspend fun readRequestSettings(): RequestSettings = store.read {
         RequestSettings(

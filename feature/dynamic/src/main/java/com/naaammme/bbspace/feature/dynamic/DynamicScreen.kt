@@ -45,8 +45,6 @@ fun DynamicScreen(
     viewModel: DynamicViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    // 二改新增：动态页最常访问用户栏开关（从设置读取）
-    val showUpList = viewModel.showUpList
     // 二改新增：分类页签分页器 + 每个页签独立的列表滚动状态
     val pagerState = rememberPagerState { dynamicTabs.size }
     val allListState = rememberLazyListState()
@@ -186,7 +184,6 @@ fun DynamicScreen(
                             allListState = allListState,
                             videoListState = videoListState,
                             articleListState = articleListState,
-                            showUpList = showUpList,
                             upList = state.upList,
                             isLoadingMore = state.isLoadingMore,
                             findingMore = findingMore && page == activePage,
@@ -215,7 +212,6 @@ private fun DynamicTabPage(
     allListState: LazyListState,
     videoListState: LazyListState,
     articleListState: LazyListState,
-    showUpList: Boolean,
     upList: DynamicUpList?,
     isLoadingMore: Boolean,
     findingMore: Boolean,
@@ -235,7 +231,8 @@ private fun DynamicTabPage(
     when {
         pageItems.isNotEmpty() -> {
             DynamicFeed(
-                upList = if (page == 0 && showUpList) upList else null,
+                // 二改：只在「全部」页签显示上游原有的最常访问用户栏，筛选页签不显示
+                upList = if (page == 0) upList else null,
                 items = pageItems,
                 listState = when (page) {
                     1 -> videoListState
