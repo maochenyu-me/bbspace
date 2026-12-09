@@ -619,7 +619,7 @@ private fun livePlaybackStateText(state: LivePlaybackViewState): String {
 }
 
 private fun LiveRoomMessage.shouldRenderLiveDanmaku(): Boolean {
-    return !isMirror && content.isNotBlank()
+    return content.isNotBlank()
 }
 
 private fun LiveRoomMessage.toLiveDanmakuItem(): DanmakuItem {
