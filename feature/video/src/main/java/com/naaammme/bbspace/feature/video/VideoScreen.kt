@@ -184,6 +184,10 @@ fun VideoScreen(
         val expandedPlayerH = (maxHeight - statusTop - (playerTopPad * 2)).coerceAtLeast(0.dp)
         // 二改新增：实际屏幕方向（竖屏全屏 vs 横屏全屏），决定评论/收藏面板从底部还是右侧弹出
         val isPortraitScreen = maxWidth < maxHeight
+        // 二改修复：非全屏横屏也走展开式「左视频右详情」布局
+        //   手机横屏宽度多落在 medium（<840dp）区间，isExpandedWidth 为 false 会误入竖屏紧凑布局导致错乱。
+        //   expandedLayout = 宽屏 或 非全屏横屏（半屏横屏时保持左视频右详情，参照 BiliPai 不旋转回竖屏）
+        val expandedLayout = isExpandedWidth || (!fullOn && !isPortraitScreen)
 
         Box(modifier = Modifier.fillMaxSize()) {
             if (hostExpanded && !fullOn) {
@@ -194,7 +198,8 @@ fun VideoScreen(
                 )
             }
 
-            if (hostExpanded && !fullOn && !isExpandedWidth) {
+            // 二改修复：黑色紧凑背景只在非展开（竖屏紧凑）布局时铺，横屏半屏走展开式不铺这块黑底
+            if (hostExpanded && !fullOn && !expandedLayout) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -207,7 +212,7 @@ fun VideoScreen(
             VideoPlayerPane(
                 modifier = when {
                     !hostExpanded || fullOn -> Modifier.fillMaxSize()
-                    isExpandedWidth -> Modifier
+                    expandedLayout -> Modifier
                         .padding(start = playerTopPad, top = statusTop + playerTopPad)
                         .width(expandedPlayerW)
                         .height(expandedPlayerH)
@@ -280,7 +285,7 @@ fun VideoScreen(
 
             if (hostExpanded && !fullOn) {
                 VideoDetailPage(
-                    modifier = if (isExpandedWidth) {
+                    modifier = if (expandedLayout) {
                         Modifier
                             .align(Alignment.TopEnd)
                             .padding(top = statusTop + playerTopPad, end = playerTopPad)
@@ -293,7 +298,7 @@ fun VideoScreen(
                             .padding(top = compactVideoH)
                     },
                     playback = playback,
-                    contentHorizontalPad = if (isExpandedWidth) 0.dp else 16.dp,
+                    contentHorizontalPad = if (expandedLayout) 0.dp else 16.dp,
                     onDownloadClick = downloadClick,
                     onSwitchEpisode = viewModel::switchEpisode,
                     onSwitchPage = viewModel::switchPage,
