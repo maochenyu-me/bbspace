@@ -6,6 +6,8 @@ import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
@@ -105,7 +108,13 @@ internal fun VideoPlayerPane(
     isFull: Boolean,
     onToggleFull: () -> Unit,
     onBackClick: () -> Unit,
-    onGoHome: () -> Unit
+    onGoHome: () -> Unit,
+    // 二改新增：播放器内悬浮操作栏（评论/点赞/投币/收藏/分享），仅全屏显示
+    interactionViewModel: com.naaammme.bbspace.feature.video.interaction.VideoInteractionViewModel? = null,
+    onOpenComments: () -> Unit = {},
+    onOpenFavoritePanel: () -> Unit = {},
+    // 二改新增：竖屏全屏标识（决定顶栏/操作栏/锁定截图按钮的布局差异）
+    isPortraitScreen: Boolean = false
 ) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -120,6 +129,8 @@ internal fun VideoPlayerPane(
     // 二改新增：收集中部滑动切换全屏开关与方向反转
     val centerSwipeFullscreenEnabled by viewModel.centerSwipeFullscreenEnabled.collectAsStateWithLifecycle()
     val fullscreenSwipeReverse by viewModel.fullscreenSwipeReverse.collectAsStateWithLifecycle()
+    // 二改新增：竖屏全屏弹幕开关/发送按钮放底部（默认 false=在顶栏，开启后移到底部控制栏）
+    val danmakuButtonsAtBottom by viewModel.danmakuButtonsAtBottom.collectAsStateWithLifecycle()
     // 二改新增：弹幕发送面板状态
     val danmakuSendVisible by viewModel.danmakuSendVisible.collectAsStateWithLifecycle()
     val isSendingDanmaku by viewModel.isSendingDanmaku.collectAsStateWithLifecycle()
@@ -295,7 +306,15 @@ internal fun VideoPlayerPane(
             onToggleFull = {
                 showCtrl = true
                 onToggleFull()
-            }
+            },
+            // 二改新增：竖屏全屏标识（决定是否隐藏截图/锁定按钮）
+            isPortraitScreen = isPortraitScreen,
+            // 二改新增：竖屏全屏底部弹幕控制（弹幕开关 + 发送按钮，参照 BiliPai 竖屏底部栏）
+            danmakuOn = danmakuOn,
+            onDanmakuToggle = { showCtrl = true; viewModel.toggleDanmaku() },
+            onDanmakuSendClick = { showCtrl = true; viewModel.showDanmakuSendPanel() },
+            // 二改新增：弹幕开关/发送按钮在竖屏全屏时放底部（偏好开关控制）
+            danmakuButtonsAtBottom = danmakuButtonsAtBottom
         )
 
         if (showCtrl) {
@@ -326,16 +345,8 @@ internal fun VideoPlayerPane(
                             tint = Color.White
                         )
                     }
-                    if (!isFull) {
-                        IconButton(onClick = onGoHome) {
-                            Icon(
-                                imageVector = Icons.Default.Home,
-                                contentDescription = "首页",
-                                tint = Color.White
-                            )
-                        }
-                    }
-                    if (isFull) {
+                    // 二改：竖屏全屏只显示首页按钮（参照 BiliPai），不显示标题；横屏全屏显示标题；半屏显示首页按钮
+                    if (isFull && !isPortraitScreen) {
                         Column(modifier = Modifier.weight(1f)) {
                             state.detail?.title?.takeIf(String::isNotBlank)?.let {
                                 Text(
@@ -355,28 +366,40 @@ internal fun VideoPlayerPane(
                                 )
                             }
                         }
+                    } else {
+                        IconButton(onClick = onGoHome) {
+                            Icon(
+                                imageVector = Icons.Default.Home,
+                                contentDescription = "首页",
+                                tint = Color.White
+                            )
+                        }
                     }
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // 二改新增：弹幕发送按钮（弹幕开关左侧），图标沿用 BiliPai 方框+弹字+发送箭头
-                    IconButton(onClick = { showCtrl = true; viewModel.showDanmakuSendPanel() }) {
-                        DanmakuSendIcon(size = 24.dp, tint = Color.White)
-                    }
-                    // 二改：弹幕开关改为图标（BiliPai 同款 A 字，关闭时加斜杠）
-                    IconButton(
-                        onClick = {
-                            showCtrl = true
-                            viewModel.toggleDanmaku()
+                    // 二改：竖屏全屏 + 弹幕按钮在底部开关开启时，顶栏隐藏弹幕发送/开关（避免底部被挤占倍速/全屏）
+                    // 默认（开关关闭）仍在顶栏显示，保持原布局
+                    if (!(isFull && isPortraitScreen && danmakuButtonsAtBottom)) {
+                        // 弹幕发送按钮（弹幕开关左侧），图标沿用 BiliPai 方框+弹字+发送箭头
+                        IconButton(onClick = { showCtrl = true; viewModel.showDanmakuSendPanel() }) {
+                            DanmakuSendIcon(size = 24.dp, tint = Color.White)
                         }
-                    ) {
-                        DanmakuToggleIcon(
-                            isOn = danmakuOn,
-                            modifier = Modifier.size(24.dp),
-                            tint = if (danmakuOn) Color.White else Color.White.copy(alpha = 0.5f)
-                        )
+                        // 弹幕开关改为图标（BiliPai 同款 A 字，关闭时加斜杠）
+                        IconButton(
+                            onClick = {
+                                showCtrl = true
+                                viewModel.toggleDanmaku()
+                            }
+                        ) {
+                            DanmakuToggleIcon(
+                                isOn = danmakuOn,
+                                modifier = Modifier.size(24.dp),
+                                tint = if (danmakuOn) Color.White else Color.White.copy(alpha = 0.5f)
+                            )
+                        }
                     }
                     IconButton(
                         onClick = {
@@ -405,6 +428,73 @@ internal fun VideoPlayerPane(
                     .align(Alignment.CenterEnd)
                     .fillMaxSize()
             )
+        }
+
+        // 二改新增：播放器内悬浮操作栏（评论/点赞/投币/收藏/分享）——仅全屏显示、横排在顶栏下方（参照 BiliPai）
+        // 二改修复：更多设置面板（VideoPlaybackSidebar）打开时隐藏操作栏，避免操作栏层级高于面板盖住内容
+        val interactionDetail = interactionViewModel?.detail
+        // 局部变量规避委托属性无法智能转换非空的问题
+        val playerSrc = state.src
+        val playerBiz = state.biz
+        val playerAid = state.ids.aid
+        val playerActionId = state.pageActionId
+        val reactionTarget = if (interactionDetail != null && playerAid > 0L && playerSrc != null) {
+            com.naaammme.bbspace.core.video.VideoInteractionTarget(playerAid, playerSrc, playerActionId)
+        } else null
+        val isUgc = playerBiz == com.naaammme.bbspace.core.model.PlayBiz.UGC
+        val isPugv = playerBiz == com.naaammme.bbspace.core.model.PlayBiz.PUGV
+        if (isFull && showCtrl && interactionDetail != null && !showPlaybackSheet) {
+            var showCoinDialog by remember { mutableStateOf(false) }
+            val context = LocalContext.current
+            PlayerActionBar(
+                replyCount = interactionDetail.stat?.reply,
+                likeCount = interactionDetail.stat?.like,
+                isLiked = interactionDetail.isLiked,
+                canLike = reactionTarget != null && isUgc,
+                coinCount = interactionDetail.stat?.coin,
+                hasCoin = interactionDetail.hasCoin,
+                canCoin = reactionTarget != null && isUgc,
+                favCount = interactionDetail.stat?.fav,
+                isFavorite = interactionDetail.isFavorite,
+                canFavorite = reactionTarget != null && playerActionId != null && !isPugv,
+                shareCount = interactionDetail.stat?.share,
+                onCommentClick = onOpenComments,
+                onLikeClick = { reactionTarget?.let { interactionViewModel.toggleLike(it) } },
+                onCoinClick = { if (reactionTarget != null) showCoinDialog = true },
+                // 收藏：先加载收藏夹数据再打开面板
+                onFavoriteClick = {
+                    if (reactionTarget != null && playerActionId != null) {
+                        interactionViewModel.openFavorites(playerBiz, reactionTarget)
+                        onOpenFavoritePanel()
+                    }
+                },
+                // 分享：开发中提示
+                onShareClick = {
+                    Toast.makeText(context, "分享功能开发中", Toast.LENGTH_SHORT).show()
+                },
+                modifier = if (isPortraitScreen) {
+                    // 竖屏全屏：右侧竖排，垂直居中
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 12.dp)
+                } else {
+                    // 横屏全屏：顶栏下方横排
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(top = 44.dp, end = 12.dp)
+                },
+                vertical = isPortraitScreen
+            )
+            if (showCoinDialog && reactionTarget != null) {
+                PlayerCoinDialog(
+                    onDismiss = { showCoinDialog = false },
+                    onCoin = { count ->
+                        showCoinDialog = false
+                        interactionViewModel.addCoins(reactionTarget, count)
+                    }
+                )
+            }
         }
     }
 
@@ -532,7 +622,15 @@ private fun VideoPlayerOverlay(
     onShowA: () -> Unit,
     onShowQ: () -> Unit,
     onShowSp: () -> Unit,
-    onToggleFull: () -> Unit
+    onToggleFull: () -> Unit,
+    // 二改新增：竖屏全屏标识（决定是否隐藏截图/锁定按钮）
+    isPortraitScreen: Boolean = false,
+    // 二改新增：竖屏全屏底部弹幕控制（弹幕开关 + 发送按钮，参照 BiliPai 竖屏底部栏）
+    danmakuOn: Boolean = true,
+    onDanmakuToggle: () -> Unit = {},
+    onDanmakuSendClick: () -> Unit = {},
+    // 二改新增：弹幕开关/发送按钮在竖屏全屏时放底部（偏好开关控制，默认 false=顶栏）
+    danmakuButtonsAtBottom: Boolean = false
 ) {
     val context = LocalContext.current
     val gestureState = remember { VideoGestureState() }
@@ -684,14 +782,19 @@ private fun VideoPlayerOverlay(
                 onShowQ = onShowQ,
                 onShowSp = onShowSp,
                 onToggleFull = onToggleFull,
+                // 二改新增：竖屏全屏底部弹幕控制
+                showDanmakuControls = isFull && isPortraitScreen && danmakuButtonsAtBottom,
+                danmakuOn = danmakuOn,
+                onDanmakuToggle = onDanmakuToggle,
+                onDanmakuSendClick = onDanmakuSendClick,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = 6.dp, vertical = 4.dp)
             )
         }
 
-        // 二改新增：左侧锁定按钮 + 右侧截图按钮（全屏且需显示时展示），垂直居中不遮挡进度条
-        if (showLockButtons) {
+        // 二改新增：左侧锁定按钮 + 右侧截图按钮（横屏全屏且需显示时展示），竖屏全屏隐藏
+        if (showLockButtons && !isPortraitScreen) {
             PlayerLockButton(
                 locked = locked,
                 onClick = onLockButtonClick,
@@ -886,7 +989,12 @@ private fun PlayerCtrlBarHost(
     onShowQ: () -> Unit,
     onShowSp: () -> Unit,
     onToggleFull: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // 二改新增：竖屏全屏底部弹幕控制
+    showDanmakuControls: Boolean = false,
+    danmakuOn: Boolean = true,
+    onDanmakuToggle: () -> Unit = {},
+    onDanmakuSendClick: () -> Unit = {}
 ) {
     val progress by viewModel.playbackProgress.collectAsStateWithLifecycle()
     val durationMs = player?.duration
@@ -930,6 +1038,11 @@ private fun PlayerCtrlBarHost(
             onDragMsChange(null)
         },
         trackMarkers = { sponsorBlockTrackMarkers(viewModel.sponsorBlockState, durationMs) },
+        // 二改新增：竖屏全屏底部弹幕控制
+        showDanmakuControls = showDanmakuControls,
+        danmakuOn = danmakuOn,
+        onDanmakuToggle = onDanmakuToggle,
+        onDanmakuSendClick = onDanmakuSendClick,
         modifier = modifier
     )
 }
@@ -949,11 +1062,16 @@ private fun PlayerCtrlBar(
     sliderOn: Boolean,
     audioOn: Boolean,
     qualityOn: Boolean,
+    // 二改新增：竖屏全屏底部栏弹幕控制（弹幕开关 + 发送按钮，参照 BiliPai 竖屏底部栏）
+    showDanmakuControls: Boolean = false,
+    danmakuOn: Boolean = true,
     onTogglePlay: () -> Unit,
     onAudioClick: () -> Unit,
     onQualityClick: () -> Unit,
     onSpeedClick: () -> Unit,
     onFullClick: () -> Unit,
+    onDanmakuToggle: () -> Unit = {},
+    onDanmakuSendClick: () -> Unit = {},
     onSeekChange: (Float) -> Unit,
     onSeekDone: () -> Unit,
     trackMarkers: @Composable () -> Modifier,
@@ -1003,7 +1121,6 @@ private fun PlayerCtrlBar(
                     .fillMaxWidth()
             )
 
-            // 二改：参照 BiliPai 横屏控制栏——播放/全屏用圆形图标，画质/倍速改紧凑胶囊
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1011,7 +1128,7 @@ private fun PlayerCtrlBar(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 播放/暂停圆形图标
+                // 二改：左固定区——播放/暂停 + 时间竖排（参照 BiliPai 始终固定最左，不随中间滚动）
                 CircleIconButton(onClick = onTogglePlay) {
                     if (isPlaying) PauseIcon() else PlayIcon()
                 }
@@ -1025,17 +1142,38 @@ private fun PlayerCtrlBar(
                     Text(text = durationText, color = Color.White.copy(alpha = 0.6f),
                         style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
-                Spacer(Modifier.weight(1f))
-                // 音频胶囊（紧凑，不用 weight）
-                if (audioOn) {
-                    CtrlPill(text = audioText, onClick = onAudioClick)
+                // 二改：中间可滚动功能区——弹幕开关/发送 + 音频/画质/倍速
+                //   参照 BiliPai：窄屏放不下时中间按钮组可水平滚动，滑动即可看到全部按钮
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // 弹幕开关/发送（仅竖屏全屏 + 偏好开启时展示）
+                    if (showDanmakuControls) {
+                        CircleIconButton(onClick = onDanmakuToggle) {
+                            DanmakuToggleIcon(
+                                isOn = danmakuOn,
+                                modifier = Modifier.size(24.dp),
+                                tint = if (danmakuOn) Color.White else Color.White.copy(alpha = 0.5f)
+                            )
+                        }
+                        CircleIconButton(onClick = onDanmakuSendClick) {
+                            DanmakuSendIcon(size = 24.dp, tint = Color.White)
+                        }
+                    }
+                    // 音频胶囊
+                    if (audioOn) {
+                        CtrlPill(text = audioText, onClick = onAudioClick)
+                    }
+                    // 画质胶囊
+                    CtrlPill(text = qualityText, onClick = onQualityClick)
+                    // 倍速胶囊
+                    CtrlPill(text = speedText, onClick = onSpeedClick)
                 }
-                // 画质胶囊（紧凑）
-                CtrlPill(text = qualityText, onClick = onQualityClick)
-                // 倍速胶囊（紧凑）
-                CtrlPill(text = speedText, onClick = onSpeedClick)
-                Spacer(Modifier.width(4.dp))
-                // 全屏/半屏圆形图标
+                // 二改：右固定区——全屏/半屏（参照 BiliPai 始终固定最右，不被中间滚动挤出）
                 CircleIconButton(onClick = onFullClick) {
                     if (isFull) ExitFullscreenIcon() else FullscreenIcon()
                 }

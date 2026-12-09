@@ -63,6 +63,10 @@ class VideoViewModel @Inject constructor(
     val fullscreenSwipeReverse: StateFlow<Boolean> =
         playbackPrefs.fullscreenSwipeReverse.stateIn(viewModelScope)
 
+    // 二改新增：竖屏全屏弹幕开关/发送按钮放底部（默认 false=在顶栏，开启后移到底部控制栏）
+    val danmakuButtonsAtBottom: StateFlow<Boolean> =
+        playbackPrefs.danmakuButtonsAtBottom.stateIn(viewModelScope)
+
     val danmakuConfig: StateFlow<DanmakuConfig> = danmakuPrefs.config
         .stateInWhileSubscribed(viewModelScope, danmakuPrefs.currentConfig())
 

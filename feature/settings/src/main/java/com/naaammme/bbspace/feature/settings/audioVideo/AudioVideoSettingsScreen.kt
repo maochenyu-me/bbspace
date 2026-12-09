@@ -153,6 +153,14 @@ fun AudioVideoSettingsScreen(
                 enabled = swipeFullscreenEnabled
             )
         }
+        // 二改新增：竖屏全屏弹幕开关/发送按钮位置（默认顶栏，开启后移到底部控制栏）
+        item(key = "danmaku_buttons_at_bottom") {
+            SettingSwitch(
+                title = "竖屏全屏弹幕按钮放底部",
+                subtitle = "开启后：竖屏全屏时弹幕开关和发送按钮移到底部控制栏（默认在顶栏）",
+                setting = prefs.danmakuButtonsAtBottom
+            )
+        }
     }
 }
 

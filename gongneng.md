@@ -602,3 +602,167 @@ isPlaying: Boolean, positionText: String, durationText: String, isFull: Boolean
 - **弹幕开关**：BiliPai 的 dm_on/dm_off 是自定义图标字体（需 `.ttf` 资源，本仓库不引入），改为 **Canvas 复刻 PiliPlus 弹幕气泡字形**——圆角矩形气泡 + 右下角小指针 + 内部两条短竖线代表弹幕文字，关闭态加贯穿斜杠；尺寸对齐 24dp
 - `CircleIconButton` 去掉多余的嵌套居中 Box（图标自带正确尺寸，Material Icon 居中由容器 `contentAlignment` 处理）
 
+## 播放器内悬浮操作栏（feat/player-action-bar，2026-12-09）
+
+参照 BiliPai，**全屏时**在顶栏下方右侧加一排**横排**圆形图标 + 数字角标：评论 / 点赞 / 投币 / 收藏 / 分享。逻辑复用已有 `VideoInteractionViewModel` / `VideoReactionRepository`。
+
+克喵关键反馈（两轮）：
+1. 初版做成竖排在右侧居中、半屏也显示 → 克喵要求**半屏不显示、全屏改横排**（参照截图：全屏顶栏下方一排）
+2. 据此重做：显示条件加 `isFull`，布局改 `Row` 横排，位置对齐 `TopEnd` + 顶栏下方
+
+### 新增文件
+
+| 文件 | 模块 | 说明 |
+|------|------|------|
+| `PlayerActionBar.kt` | `feature/video/.../player/` | 全屏悬浮操作栏（横排 `Row`）+ 单项 `PlayerActionItem`（圆形半透明底 + 居中图标 + 下方数字角标）+ 投币对话框 `PlayerCoinDialog`。图标全走 `AppIcons`（ThumbUp/Star/Coin/Share/Comment），按图标约定不手绘 |
+| `PlayerSidePanels.kt` | `feature/video/.../player/` | `PlayerCommentSidebar`（横屏评论右侧抽屉，内嵌 `CommentPanel`）+ `PlayerFavoriteSidebar`（横屏收藏右侧浮层，复用 favoriteEditor）。含遮罩点击关闭 + BackHandler |
+
+### 改动文件
+
+| 文件 | 模块 | 说明 |
+|------|------|------|
+| `VideoPlayerPane.kt` | `feature/video/.../player/` | 签名加 `interactionViewModel`/`onOpenComments`/`onOpenFavoritePanel`；主 Box 内挂横排操作栏（`isFull && showCtrl` 才显示、对齐 `TopEnd` + statusBarsPadding + top 44dp）；局部变量 `playerSrc` 规避委托属性智能转换 |
+| `VideoScreen.kt` | `feature/video/` | 新增 `playerCommentsOn`/`playerFavoriteOn` 状态；全屏 `SideEffect` bindDetail（半屏交给详情页）；派生 `playerCommentSubject`；全屏收集 `messages` toast（`fullOn` 作 key）；给 Pane 传新参；渲染评论/收藏侧边面板（仅 fullOn） |
+
+### 交互逻辑（复用，未改后端）
+
+- 点赞 `toggleLike`；投币 `addCoins`（对话框选 1/2 枚）；收藏 `openFavorites`→全屏右侧浮层；分享暂占位
+- 数据源 `VideoDetail.stat`（reply/like/coin/fav/share 均 String）+ `isLiked`/`hasCoin`/`isFavorite`
+- 可见性：点赞/投币需 UGC 且 reactionTarget 非空；收藏需 actionId 非空且非 PUGV
+
+### 上游合并注意
+
+1. `VideoPlayerPane.kt` 签名加 3 参数 + 主 Box 内新增横排操作栏块
+2. `VideoScreen.kt` 新增 bindDetail/toast/评论 subject/面板状态与渲染
+3. `PlayerActionBar`/`PlayerSidePanels` 为二改独有新文件
+
+### 修复 + 竖屏全屏布局重做（2026-12-09 第三轮）
+
+克喵实测反馈三个问题：① 收藏/分享点击无反应 ② 竖屏全屏评论从右侧出来（应从底部）③ 竖屏全屏布局需对齐 BiliPai。
+
+**1. 收藏/分享无反应修复**
+- 根因：全屏收藏 `onOpenFavoritePanel()` 只设了 `playerFavoriteOn=true`，**没调 `interactionViewModel.openFavorites()` 加载收藏夹数据**，导致 `favoriteEditor` 为 null、`PlayerFavoriteSidebar` 直接 return
+- 修复：`onFavoriteClick` 先 `openFavorites(playerBiz, reactionTarget)` 加载数据，再 `onOpenFavoritePanel()`
+- 分享：原来是空实现，加 `Toast "分享功能开发中"`
+
+**2. 竖屏评论/收藏改底部弹出**
+- `VideoScreen` 用 `BoxWithConstraints` 派生 `isPortraitScreen = maxWidth < maxHeight`（实际屏幕方向）
+- 评论：横屏 `PlayerCommentSidebar`（右侧抽屉）／竖屏 `ModalBottomSheet` 包 `CommentPanel`
+- 收藏：横屏 `PlayerFavoriteSidebar`（右侧浮层）／竖屏复用现有 `VideoFavoriteSheet`（底部弹窗，即 image#1 样式）
+
+**3. 竖屏全屏布局对齐 BiliPai（image#3）**
+- `VideoPlayerPane`/`VideoPlayerOverlay` 签名加 `isPortraitScreen`
+- **顶栏**：竖屏全屏只显示返回+首页按钮（不显示标题）；横屏全屏显示标题；半屏显示首页按钮（三态合并到一段 if/else）
+- **操作栏**：`PlayerActionBar` 加 `vertical` 参数——竖屏右侧竖排（`Column` + `CenterEnd`）、横屏顶栏下方横排（`Row` + `TopEnd`）；共用 `ActionBarItems` 生成按钮
+- **隐藏截图/UI锁定**：`showLockButtons && !isPortraitScreen` 才显示
+
+| 改动文件 | 说明 |
+|------|------|
+| `PlayerActionBar.kt` | 加 `vertical` 参数，竖排 `Column`/横排 `Row` 切换，抽出 `ActionBarItems` 复用 |
+| `VideoPlayerPane.kt` | 签名/`VideoPlayerOverlay` 加 `isPortraitScreen`；顶栏三态；操作栏按方向切布局；锁定截图按钮竖屏隐藏 |
+| `VideoScreen.kt` | 派生 `isPortraitScreen`；评论/收藏按方向选底部弹窗或右侧抽屉；给 Pane 传 `isPortraitScreen && fullOn` |
+
+### 待实测（克喵第四轮）
+
+- 竖屏全屏：顶栏是否只剩返回+首页、操作栏是否右侧竖排、截图/锁定是否隐藏
+- 竖屏全屏点评论：是否从底部弹出（不再从右侧）
+- 竖屏全屏点收藏：是否底部弹出收藏夹（image#1 样式）
+- 横屏全屏点收藏/分享：是否正常（收藏出右侧浮层、分享出提示）
+- 半屏：操作栏是否完全不显示
+
+## 竖屏全屏弹幕按钮移到底部（feat/player-action-bar，2026-12-09 第五轮）
+
+克喵要求：竖屏全屏时把弹幕发送 + 弹幕开关从顶栏移到**底部控制栏**（参照 BiliPai `PortraitBottomInputBar`——弹幕开关/发送在底部右侧集中排列）。
+
+### 改动文件
+
+| 文件 | 说明 |
+|------|------|
+| `VideoPlayerPane.kt` | ① `VideoPlayerOverlay` 签名加 `danmakuOn`/`onDanmakuToggle`/`onDanmakuSendClick`；② `PlayerCtrlBarHost`/`PlayerCtrlBar` 加 `showDanmakuControls`/`danmakuOn`/弹幕回调；③ 底部控制栏图标行 `showDanmakuControls`（= `isFull && isPortraitScreen`）时在时间右侧渲染弹幕开关 + 发送圆形图标；④ 顶栏 `!(isFull && isPortraitScreen)` 才显示弹幕发送/开关（竖屏全屏隐藏，横屏全屏/半屏保留） |
+
+### 参数传递链
+
+`VideoPlayerPane`（`danmakuOn` 来自 `danmakuConfig.enabled`）→ `VideoPlayerOverlay`（加 3 参数）→ `PlayerCtrlBarHost`（加 4 参数，`showDanmakuControls = isFull && isPortraitScreen`）→ `PlayerCtrlBar`（底部图标行条件渲染）
+
+### 逻辑说明
+
+- **竖屏全屏**：弹幕发送/开关移到底部控制栏（时间右侧、音频/画质/倍速左侧），顶栏不再显示
+- **横屏全屏/半屏**：弹幕发送/开关仍在顶栏（原位置不变）
+- 弹幕开关点击 `viewModel.toggleDanmaku()`，发送按钮点击 `viewModel.showDanmakuSendPanel()`，与顶栏原逻辑一致
+
+### 六轮修正：弹幕按钮位置改为偏好开关（2026-12-09）
+
+克喵反馈：竖屏全屏无条件把弹幕按钮移到底部后，**倍速和全屏按钮被挤出屏幕**（窄屏宽度不够，底部栏塞不下）。要求改为：
+- **默认放顶栏**（原布局，不动）
+- 设置的**音视频**里加开关，开启后才移到底部
+- 参考 BiliPai 可滑动切换控制层保留全部按钮（本项目简化为偏好开关取舍）
+
+### 新增偏好开关
+
+| 文件 | 说明 |
+|------|------|
+| `AppPrefs.kt`（`PlaybackPrefs`） | 加 `danmakuButtonsAtBottom`（`store.boolean("danmaku_buttons_at_bottom", false)`，默认 false=顶栏） |
+| `VideoViewModel.kt` | 加 `danmakuButtonsAtBottom: StateFlow<Boolean>`（`playbackPrefs.danmakuButtonsAtBottom.stateIn`） |
+| `VideoPlayerPane.kt` | ① 收集 `danmakuButtonsAtBottom`；② 传给 `VideoPlayerOverlay`；③ 顶栏显示条件改 `!(isFull && isPortraitScreen && danmakuButtonsAtBottom)`（仅竖屏全屏+开关开启才隐藏顶栏按钮）；④ `VideoPlayerOverlay` 签名加 `danmakuButtonsAtBottom`；⑤ 底部栏 `showDanmakuControls = isFull && isPortraitScreen && danmakuButtonsAtBottom` |
+| `AudioVideoSettingsScreen.kt` | 手势区块后加 `SettingSwitch`「竖屏全屏弹幕按钮放底部」，绑定 `prefs.danmakuButtonsAtBottom` |
+
+### 行为逻辑
+
+- **默认（开关关闭）**：弹幕发送/开关在**顶栏**（横竖屏全屏、半屏都保持原布局，底部栏不塞弹幕按钮，倍速/全屏不被挤占）
+- **开启开关后**：仅**竖屏全屏**把弹幕发送/开关移到**底部控制栏**，顶栏隐藏（避免重复）
+- 横屏全屏/半屏：无论开关如何，弹幕按钮始终在顶栏
+- 设置路径：音视频设置 → 手势区块 →「竖屏全屏弹幕按钮放底部」
+
+### 待实测（克喵第七轮）
+
+- 默认（开关关闭）：竖屏全屏弹幕按钮是否在顶栏、底部栏倍速/全屏是否正常显示（不被挤占）
+- 开启开关后：竖屏全屏弹幕按钮是否移到底部、顶栏是否隐藏
+- 设置页音视频 → 手势：是否有「竖屏全屏弹幕按钮放底部」开关且能切换生效
+
+### 七轮修正：弹幕按钮改独立分层避免挤压（2026-12-09）
+
+克喵截图反馈：竖屏全屏 + 开关开启时，弹幕按钮塞进控制行导致**右侧全屏按钮被截断/挤掉**（截图 `41d4ee4d`）。要求参考 BiliPai 修复。
+
+**根因**：上一轮把弹幕开关/发送塞进**底部控制行同一行**（时间/音频/画质/倍速/全屏同行），窄屏宽度不够就被挤出去。
+
+**BiliPai 参考**：读了 `PortraitBottomInputBar`，它把弹幕输入栏做成**独立一层**（`Alignment.BottomCenter` 悬浮），和播放控制按钮不在同一行，互不挤压。
+
+**修复**：`PlayerCtrlBar`（`VideoPlayerPane.kt`）把弹幕开关/发送从控制行移出，做成**独立一行**——插在进度条和控制行之间、靠右对齐（`Spacer(weight(1f))` 推右侧）。控制行恢复原样（播放/时间/音频/画质/倍速/全屏），不再含弹幕按钮，倍速/全屏不被挤占。
+
+| 文件 | 说明 |
+|------|------|
+| `VideoPlayerPane.kt` | `PlayerCtrlBar`：弹幕开关/发送改为独立 `Row`（进度条与控制行之间、靠右），从控制行移除旧的弹幕按钮块 |
+
+### 待实测（克喵第八轮）
+
+- 竖屏全屏 + 开关开启：弹幕按钮是否在独立行（进度条下方、控制行上方、靠右），全屏/倍速/画质按钮是否完整不被挤占
+- 竖屏全屏 + 开关关闭（默认）：弹幕按钮是否在顶栏、底部无独立弹幕行
+- 横屏全屏/半屏：弹幕按钮是否仍在顶栏、底部无独立弹幕行
+
+### 九轮修正：控制栏改用 BiliPai 滚动布局（2026-12-09）
+
+克喵反馈：独立分层方案效果不好，要求参考 BiliPai 实际做法——**中间功能按钮组可水平滚动，播放/时间固定左，全屏固定右**（截图 `ab7ce660`/`d3934771`）。
+
+**BiliPai 方案**：底部控制行分三段——
+1. 左固定：播放/暂停按钮 + 时间显示（`00:13 / 00:32`）
+2. 中间可滚动：弹幕开关/发送/CC/画质/倍速等按钮，`horizontalScroll` 包裹
+3. 右固定：全屏/半屏按钮
+
+窄屏时中间按钮放不下可左右滑动查看，全屏**永远不会被挤出屏幕**。
+
+**修复**：`PlayerCtrlBar`（`VideoPlayerPane.kt`）删除独立的弹幕分层行，控制行改为三段式：
+- `CircleIconButton`（播放/暂停）+ `Column`（时间竖排）——左固定
+- 新增内层 `Row`（`weight(1f)` + `horizontalScroll(rememberScrollState())`）——中间可滚动区，放弹幕开关/发送（`showDanmakuControls` 时）+ 音频/画质/倍速胶囊
+- `CircleIconButton`（全屏/半屏）——右固定
+
+| 文件 | 说明 |
+|------|------|
+| `VideoPlayerPane.kt` | `PlayerCtrlBar`：① 删除独立弹幕分层 `Row`；② 控制行改三段式——左固定播放+时间、中间 `weight(1f)` + `horizontalScroll` 可滚动区（含弹幕/音频/画质/倍速）、右固定全屏；③ 新增 `horizontalScroll`/`rememberScrollState` import |
+
+### 待实测（克喵第九轮）
+
+- 竖屏全屏 + 开关开启：底部控制行是否呈三段式——左播放+时间、中间（弹幕开关+发送+音频+画质+倍速）可滑动、右全屏固定
+- 竖屏全屏窄屏放不下：中间按钮组能否水平滑动查看全部、全屏按钮是否始终可见不被挤出
+- 横屏全屏/半屏：横屏宽度充足时中间按钮是否全显（无需滑动）、全屏/播放是否仍两端固定
+- 半屏：底部栏是否无弹幕按钮（`showDanmakuControls=false`）、布局正常
+
