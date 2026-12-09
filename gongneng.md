@@ -588,3 +588,17 @@ isPlaying: Boolean, positionText: String, durationText: String, isFull: Boolean
 2. **`CircleIconButton` 嵌套居中 Box**——`content` 包在 `size * 0.55f` 的居中 Box 里，图标明确居中在按钮中央（按钮默认 36→40dp）
 3. **`DanmakuToggleIcon` 加大**——Canvas 默认 18→22dp，顶栏调用处显式传 `Modifier.size(24.dp)`，与发送按钮一致
 
+### 二次修复（对齐 BiliPai 图标风格，2026-12-09）
+
+克喵反馈图标大小已 OK，但希望弹幕开关和全屏/缩放按钮**与 BiliPai 完全一致**。
+
+读了 BiliPai 源码确认它用的图标：
+- 播放/暂停：`Icons.Filled.PlayArrow` / `Icons.Filled.Pause`（`PortraitPlayerChrome.kt:191`）
+- 全屏/退出全屏：`Icons.Outlined.Fullscreen` / `Icons.Outlined.FullscreenExit`（`BottomControlBar.kt:12-13`）
+- 弹幕开关：PiliPlus 自定义图标字体 `dm_on (\uE803)` / `dm_off (\uE802)`，22dp（`NativeDanmakuToggleButton.kt`）
+
+`PlayerCtrlIcons.kt` 重做：
+- **播放/暂停/全屏/退出全屏** 全部从手绘 Canvas 改为 **Material Icons**（本项目 `feature/video` 已依赖 `icons-extended`，与 BiliPai 同款图标、同规格），删掉四角/三角/双竖条手绘逻辑
+- **弹幕开关**：BiliPai 的 dm_on/dm_off 是自定义图标字体（需 `.ttf` 资源，本仓库不引入），改为 **Canvas 复刻 PiliPlus 弹幕气泡字形**——圆角矩形气泡 + 右下角小指针 + 内部两条短竖线代表弹幕文字，关闭态加贯穿斜杠；尺寸对齐 24dp
+- `CircleIconButton` 去掉多余的嵌套居中 Box（图标自带正确尺寸，Material Icon 居中由容器 `contentAlignment` 处理）
+
