@@ -57,6 +57,7 @@ import com.naaammme.bbspace.feature.video.player.VideoPlayerPane
 import java.util.Locale
 
 @Suppress("UnsafeOptInUsageError")
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @UnstableApi
 @Composable
 fun VideoScreen(
