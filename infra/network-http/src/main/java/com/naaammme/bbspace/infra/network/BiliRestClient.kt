@@ -88,6 +88,29 @@ class BiliRestClient @Inject constructor(
     }
 
     /**
+     * 发送 web 端点的表单 POST 请求（不做 appkey 签名）
+     *
+     * 用于弹幕发送这类依赖 Cookie（SESSDATA/bili_jct）而非 access_key 的 web 接口
+     * 调用方自行通过 headers 传入 Cookie，并检查返回的 code
+     */
+    suspend fun postForm(
+        url: String,
+        params: Map<String, String>,
+        headers: Map<String, String> = emptyMap(),
+        profile: BiliRestProfile = BiliRestProfile.APP
+    ): JSONObject {
+        val body = params.entries.joinToString("&") { (k, v) ->
+            "${java.net.URLEncoder.encode(k, "UTF-8")}=${java.net.URLEncoder.encode(v, "UTF-8")}"
+        }.toRequestBody(null)
+        return withContext(Dispatchers.IO) {
+            val builder = Request.Builder().url(url).post(body)
+            headerBuilder.build(profile).forEach { (key, value) -> builder.addHeader(key, value) }
+            headers.forEach { (key, value) -> builder.addHeader(key, value) }
+            executeJson(builder.build())
+        }
+    }
+
+    /**
      * 发送不签名的 GET 请求并要求 code == 0
      *
      * 用于无需 appsec 签名的公开接口（如热搜 hotword）

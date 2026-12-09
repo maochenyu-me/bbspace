@@ -118,6 +118,10 @@ internal fun VideoPlayerPane(
     // 二改新增：收集中部滑动切换全屏开关与方向反转
     val centerSwipeFullscreenEnabled by viewModel.centerSwipeFullscreenEnabled.collectAsStateWithLifecycle()
     val fullscreenSwipeReverse by viewModel.fullscreenSwipeReverse.collectAsStateWithLifecycle()
+    // 二改新增：弹幕发送面板状态
+    val danmakuSendVisible by viewModel.danmakuSendVisible.collectAsStateWithLifecycle()
+    val isSendingDanmaku by viewModel.isSendingDanmaku.collectAsStateWithLifecycle()
+    val danmakuSendToast by viewModel.toast.collectAsStateWithLifecycle()
     var activeDialog by remember { mutableStateOf<PlayerDialog?>(null) }
     var showPlaybackSheet by remember { mutableStateOf(false) }
     var showCtrl by remember { mutableStateOf(false) }
@@ -234,6 +238,18 @@ internal fun VideoPlayerPane(
                 danmakuOverlayState = danmakuOverlayState,
                 playerView = playerView
             )
+
+            // 二改新增：收集自己发送成功的弹幕，本地即时上屏（带『』标记区分是自己发的）
+            LaunchedEffect(viewModel) {
+                viewModel.danmakuSentEvent.collect { sent ->
+                    danmakuOverlayState.appendSentDanmaku(
+                        text = sent.text,
+                        color = sent.color,
+                        mode = sent.mode,
+                        fontSize = sent.fontSize
+                    )
+                }
+            }
         }
 
         VideoPlayerOverlay(
@@ -343,6 +359,10 @@ internal fun VideoPlayerPane(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    // 二改新增：弹幕发送按钮（弹幕开关左侧），图标沿用 BiliPai 方框+弹字+发送箭头
+                    IconButton(onClick = { showCtrl = true; viewModel.showDanmakuSendPanel() }) {
+                        DanmakuSendIcon(size = 24.dp, tint = Color.White)
+                    }
                     Text(
                         text = if (danmakuOn) "弹幕" else "弹幕关",
                         style = MaterialTheme.typography.labelMedium,
@@ -434,6 +454,27 @@ internal fun VideoPlayerPane(
             limitUnderPlayer = true,
             onDismiss = { showPlaybackSheet = false }
         )
+    }
+
+    // 二改新增：弹幕发送底部面板（放在播放器层级外，横竖屏均全宽，不遮挡不裁切现有 UI）
+    DanmakuSendPanel(
+        isVisible = danmakuSendVisible,
+        isSending = isSendingDanmaku,
+        isLoggedIn = viewModel.isLoggedIn(),
+        onDismiss = { viewModel.hideDanmakuSendPanel() },
+        onSend = { message, color, mode, fontSize, attentionCommand ->
+            viewModel.sendDanmaku(message, color, mode, fontSize, attentionCommand)
+        }
+    )
+
+    // 二改新增：发送结果 toast（LaunchedEffect 只在 message 变化时弹一次，避免重组重复弹）
+    val danmakuToastMessage = danmakuSendToast
+    LaunchedEffect(danmakuToastMessage) {
+        danmakuToastMessage?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            delay(2000)
+            viewModel.clearToast()
+        }
     }
 }
 

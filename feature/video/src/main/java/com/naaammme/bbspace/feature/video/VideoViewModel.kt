@@ -7,6 +7,7 @@ import com.naaammme.bbspace.core.settings.DanmakuPrefs
 import com.naaammme.bbspace.core.settings.PlaybackPrefs
 import com.naaammme.bbspace.core.settings.VideoPlaybackMode
 import com.naaammme.bbspace.core.settings.stateInWhileSubscribed
+import com.naaammme.bbspace.core.video.DanmakuSendRepository
 import com.naaammme.bbspace.core.video.playback.VideoPlaybackController
 import com.naaammme.bbspace.core.video.playback.sponsorblock.SponsorBlockAction
 import com.naaammme.bbspace.core.model.DanmakuConfig
@@ -16,15 +17,20 @@ import com.naaammme.bbspace.core.model.VideoTarget
 import com.naaammme.bbspace.core.model.isSameEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 @HiltViewModel
 class VideoViewModel @Inject constructor(
     private val playbackController: VideoPlaybackController,
     internal val playbackPrefs: PlaybackPrefs,
-    private val danmakuPrefs: DanmakuPrefs
+    private val danmakuPrefs: DanmakuPrefs,
+    // 二改新增：弹幕发送
+    private val danmakuSendRepository: DanmakuSendRepository
 ) : ViewModel() {
 
     private val _targetStack = MutableStateFlow<List<VideoTarget>>(emptyList())
@@ -151,6 +157,109 @@ class VideoViewModel @Inject constructor(
         viewModelScope.launch {
             danmakuPrefs.enabled.update { !it }
         }
+    }
+
+    // 二改新增：弹幕发送
+    private val _danmakuSendVisible = MutableStateFlow(false)
+    val danmakuSendVisible: StateFlow<Boolean> = _danmakuSendVisible.asStateFlow()
+
+    private val _isSendingDanmaku = MutableStateFlow(false)
+    val isSendingDanmaku: StateFlow<Boolean> = _isSendingDanmaku.asStateFlow()
+
+    fun isLoggedIn(): Boolean = danmakuSendRepository.canSend()
+
+    fun showDanmakuSendPanel() {
+        _danmakuSendVisible.value = true
+    }
+
+    fun hideDanmakuSendPanel() {
+        _danmakuSendVisible.value = false
+    }
+
+    fun sendDanmaku(
+        message: String,
+        color: Int = DanmakuSendRepository.DEFAULT_COLOR,
+        mode: Int = DanmakuSendRepository.MODE_ROLLING,
+        fontSize: Int = DanmakuSendRepository.DEFAULT_FONT_SIZE,
+        attentionCommand: Boolean = false
+    ) {
+        if (_isSendingDanmaku.value) return
+
+        val ids = videoState.value.ids
+        if (!ids.danmakuReady) {
+            showToast("视频未加载")
+            return
+        }
+
+        val progress = player.value?.currentPosition ?: 0L
+
+        _isSendingDanmaku.value = true
+        viewModelScope.launch {
+            val result = if (attentionCommand) {
+                danmakuSendRepository.sendAttentionCommand(
+                    aid = ids.aid,
+                    cid = ids.cid,
+                    progressMs = progress
+                )
+            } else {
+                danmakuSendRepository.send(
+                    aid = ids.aid,
+                    cid = ids.cid,
+                    message = message,
+                    progressMs = progress,
+                    color = color,
+                    fontSize = fontSize,
+                    mode = mode
+                )
+            }
+
+            result.onSuccess {
+                showToast("发送成功")
+                _danmakuSendVisible.value = false
+                // 二改新增：普通弹幕发送成功后通知 UI 本地即时上屏（带『』标记）
+                if (!attentionCommand) {
+                    _danmakuSentEvent.tryEmit(
+                        DanmakuSentData(
+                            text = message,
+                            color = color,
+                            mode = mode,
+                            fontSize = fontSize
+                        )
+                    )
+                }
+            }.onFailure { error ->
+                showToast(error.message ?: "发送失败")
+            }
+
+            _isSendingDanmaku.value = false
+        }
+    }
+
+    // 二改新增：自己发送的弹幕数据（用于本地即时上屏）
+    data class DanmakuSentData(
+        val text: String,
+        val color: Int,
+        val mode: Int,
+        val fontSize: Int
+    )
+
+    private val _danmakuSentEvent = MutableSharedFlow<DanmakuSentData>(extraBufferCapacity = 1)
+    val danmakuSentEvent: SharedFlow<DanmakuSentData> = _danmakuSentEvent
+
+    private val _toast = MutableStateFlow<String?>(null)
+    val toast: MutableStateFlow<String?> = _toast
+
+    // 二改新增：弹出提示，先清空再赋值保证连续相同消息也能触发
+    fun showToast(message: String) {
+        _toast.value = null
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(50)
+            _toast.value = message
+        }
+    }
+
+    fun clearToast() {
+        _toast.value = null
     }
 
     fun updateDanmaku(transform: (DanmakuConfig) -> DanmakuConfig) {
