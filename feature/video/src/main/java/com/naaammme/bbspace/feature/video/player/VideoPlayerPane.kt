@@ -107,10 +107,12 @@ internal fun VideoPlayerPane(
     onToggleFull: () -> Unit,
     onBackClick: () -> Unit,
     onGoHome: () -> Unit,
-    // 二改新增：播放器内悬浮操作栏（评论/点赞/投币/收藏/分享），仅全屏横排显示
+    // 二改新增：播放器内悬浮操作栏（评论/点赞/投币/收藏/分享），仅全屏显示
     interactionViewModel: com.naaammme.bbspace.feature.video.interaction.VideoInteractionViewModel? = null,
     onOpenComments: () -> Unit = {},
-    onOpenFavoritePanel: () -> Unit = {}
+    onOpenFavoritePanel: () -> Unit = {},
+    // 二改新增：竖屏全屏标识（决定顶栏/操作栏/锁定截图按钮的布局差异）
+    isPortraitScreen: Boolean = false
 ) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -300,7 +302,9 @@ internal fun VideoPlayerPane(
             onToggleFull = {
                 showCtrl = true
                 onToggleFull()
-            }
+            },
+            // 二改新增：竖屏全屏标识（决定是否隐藏截图/锁定按钮）
+            isPortraitScreen = isPortraitScreen
         )
 
         if (showCtrl) {
@@ -331,16 +335,8 @@ internal fun VideoPlayerPane(
                             tint = Color.White
                         )
                     }
-                    if (!isFull) {
-                        IconButton(onClick = onGoHome) {
-                            Icon(
-                                imageVector = Icons.Default.Home,
-                                contentDescription = "首页",
-                                tint = Color.White
-                            )
-                        }
-                    }
-                    if (isFull) {
+                    // 二改：竖屏全屏只显示首页按钮（参照 BiliPai），不显示标题；横屏全屏显示标题；半屏显示首页按钮
+                    if (isFull && !isPortraitScreen) {
                         Column(modifier = Modifier.weight(1f)) {
                             state.detail?.title?.takeIf(String::isNotBlank)?.let {
                                 Text(
@@ -359,6 +355,14 @@ internal fun VideoPlayerPane(
                                     maxLines = 1
                                 )
                             }
+                        }
+                    } else {
+                        IconButton(onClick = onGoHome) {
+                            Icon(
+                                imageVector = Icons.Default.Home,
+                                contentDescription = "首页",
+                                tint = Color.White
+                            )
                         }
                     }
                 }
@@ -426,6 +430,7 @@ internal fun VideoPlayerPane(
         val isPugv = playerBiz == com.naaammme.bbspace.core.model.PlayBiz.PUGV
         if (isFull && showCtrl && interactionDetail != null) {
             var showCoinDialog by remember { mutableStateOf(false) }
+            val context = LocalContext.current
             PlayerActionBar(
                 replyCount = interactionDetail.stat?.reply,
                 likeCount = interactionDetail.stat?.like,
@@ -441,13 +446,30 @@ internal fun VideoPlayerPane(
                 onCommentClick = onOpenComments,
                 onLikeClick = { reactionTarget?.let { interactionViewModel.toggleLike(it) } },
                 onCoinClick = { if (reactionTarget != null) showCoinDialog = true },
-                // 全屏走 VideoScreen 的右侧浮层（半屏不显示操作栏，故此处恒为全屏）
-                onFavoriteClick = { if (reactionTarget != null && playerActionId != null) onOpenFavoritePanel() },
-                onShareClick = { },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(top = 44.dp, end = 12.dp)
+                // 收藏：先加载收藏夹数据再打开面板
+                onFavoriteClick = {
+                    if (reactionTarget != null && playerActionId != null) {
+                        interactionViewModel.openFavorites(playerBiz, reactionTarget)
+                        onOpenFavoritePanel()
+                    }
+                },
+                // 分享：开发中提示
+                onShareClick = {
+                    Toast.makeText(context, "分享功能开发中", Toast.LENGTH_SHORT).show()
+                },
+                modifier = if (isPortraitScreen) {
+                    // 竖屏全屏：右侧竖排，垂直居中
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 12.dp)
+                } else {
+                    // 横屏全屏：顶栏下方横排
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(top = 44.dp, end = 12.dp)
+                },
+                vertical = isPortraitScreen
             )
             if (showCoinDialog && reactionTarget != null) {
                 PlayerCoinDialog(
@@ -585,7 +607,9 @@ private fun VideoPlayerOverlay(
     onShowA: () -> Unit,
     onShowQ: () -> Unit,
     onShowSp: () -> Unit,
-    onToggleFull: () -> Unit
+    onToggleFull: () -> Unit,
+    // 二改新增：竖屏全屏标识（决定是否隐藏截图/锁定按钮）
+    isPortraitScreen: Boolean = false
 ) {
     val context = LocalContext.current
     val gestureState = remember { VideoGestureState() }
@@ -743,8 +767,8 @@ private fun VideoPlayerOverlay(
             )
         }
 
-        // 二改新增：左侧锁定按钮 + 右侧截图按钮（全屏且需显示时展示），垂直居中不遮挡进度条
-        if (showLockButtons) {
+        // 二改新增：左侧锁定按钮 + 右侧截图按钮（横屏全屏且需显示时展示），竖屏全屏隐藏
+        if (showLockButtons && !isPortraitScreen) {
             PlayerLockButton(
                 locked = locked,
                 onClick = onLockButtonClick,

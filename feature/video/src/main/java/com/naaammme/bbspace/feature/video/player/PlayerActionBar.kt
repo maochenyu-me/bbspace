@@ -48,55 +48,129 @@ internal fun PlayerActionBar(
     onCoinClick: () -> Unit,
     onFavoriteClick: () -> Unit,
     onShareClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // 二改新增：竖屏全屏=true（右侧竖排），横屏全屏=false（顶栏下方横排）
+    vertical: Boolean = false
 ) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    val arrangement = if (vertical) {
+        Arrangement.spacedBy(14.dp)
+    } else {
+        Arrangement.spacedBy(14.dp)
+    }
+
+    if (vertical) {
+        Column(
+            modifier = modifier,
+            verticalArrangement = arrangement,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            ActionBarItems(
+                replyCount = replyCount,
+                likeCount = likeCount,
+                isLiked = isLiked,
+                canLike = canLike,
+                coinCount = coinCount,
+                hasCoin = hasCoin,
+                canCoin = canCoin,
+                favCount = favCount,
+                isFavorite = isFavorite,
+                canFavorite = canFavorite,
+                shareCount = shareCount,
+                onCommentClick = onCommentClick,
+                onLikeClick = onLikeClick,
+                onCoinClick = onCoinClick,
+                onFavoriteClick = onFavoriteClick,
+                onShareClick = onShareClick
+            )
+        }
+    } else {
+        Row(
+            modifier = modifier,
+            horizontalArrangement = arrangement,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ActionBarItems(
+                replyCount = replyCount,
+                likeCount = likeCount,
+                isLiked = isLiked,
+                canLike = canLike,
+                coinCount = coinCount,
+                hasCoin = hasCoin,
+                canCoin = canCoin,
+                favCount = favCount,
+                isFavorite = isFavorite,
+                canFavorite = canFavorite,
+                shareCount = shareCount,
+                onCommentClick = onCommentClick,
+                onLikeClick = onLikeClick,
+                onCoinClick = onCoinClick,
+                onFavoriteClick = onFavoriteClick,
+                onShareClick = onShareClick
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActionBarItems(
+    replyCount: String?,
+    likeCount: String?,
+    isLiked: Boolean,
+    canLike: Boolean,
+    coinCount: String?,
+    hasCoin: Boolean,
+    canCoin: Boolean,
+    favCount: String?,
+    isFavorite: Boolean,
+    canFavorite: Boolean,
+    shareCount: String?,
+    onCommentClick: () -> Unit,
+    onLikeClick: () -> Unit,
+    onCoinClick: () -> Unit,
+    onFavoriteClick: () -> Unit,
+    onShareClick: () -> Unit
+) {
+    PlayerActionItem(
+        icon = AppIcons.Comment,
+        count = replyCount,
+        selected = false,
+        contentDescription = "评论",
+        onClick = onCommentClick
+    )
+    if (canLike) {
         PlayerActionItem(
-            icon = AppIcons.Comment,
-            count = replyCount,
-            selected = false,
-            contentDescription = "评论",
-            onClick = onCommentClick
-        )
-        if (canLike) {
-            PlayerActionItem(
-                icon = if (isLiked) AppIcons.ThumbUpFilled else AppIcons.ThumbUpOutline,
-                count = likeCount,
-                selected = isLiked,
-                contentDescription = if (isLiked) "已点赞" else "点赞",
-                onClick = onLikeClick
-            )
-        }
-        if (canCoin) {
-            PlayerActionItem(
-                icon = AppIcons.Coin,
-                count = coinCount,
-                selected = hasCoin,
-                contentDescription = if (hasCoin) "已投币" else "投币",
-                onClick = onCoinClick
-            )
-        }
-        if (canFavorite) {
-            PlayerActionItem(
-                icon = if (isFavorite) AppIcons.StarFilled else AppIcons.StarOutline,
-                count = favCount,
-                selected = isFavorite,
-                contentDescription = if (isFavorite) "已收藏" else "收藏",
-                onClick = onFavoriteClick
-            )
-        }
-        PlayerActionItem(
-            icon = AppIcons.Share,
-            count = shareCount,
-            selected = false,
-            contentDescription = "分享",
-            onClick = onShareClick
+            icon = if (isLiked) AppIcons.ThumbUpFilled else AppIcons.ThumbUpOutline,
+            count = likeCount,
+            selected = isLiked,
+            contentDescription = if (isLiked) "已点赞" else "点赞",
+            onClick = onLikeClick
         )
     }
+    if (canCoin) {
+        PlayerActionItem(
+            icon = AppIcons.Coin,
+            count = coinCount,
+            selected = hasCoin,
+            contentDescription = if (hasCoin) "已投币" else "投币",
+            onClick = onCoinClick
+        )
+    }
+    if (canFavorite) {
+        PlayerActionItem(
+            icon = if (isFavorite) AppIcons.StarFilled else AppIcons.StarOutline,
+            count = favCount,
+            selected = isFavorite,
+            contentDescription = if (isFavorite) "已收藏" else "收藏",
+            onClick = onFavoriteClick
+        )
+    }
+    PlayerActionItem(
+        icon = AppIcons.Share,
+        count = shareCount,
+        selected = false,
+        contentDescription = "分享",
+        onClick = onShareClick
+    )
 }
 
 /**

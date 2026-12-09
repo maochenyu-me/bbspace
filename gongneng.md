@@ -636,3 +636,37 @@ isPlaying: Boolean, positionText: String, durationText: String, isFull: Boolean
 2. `VideoScreen.kt` 新增 bindDetail/toast/评论 subject/面板状态与渲染
 3. `PlayerActionBar`/`PlayerSidePanels` 为二改独有新文件
 
+### 修复 + 竖屏全屏布局重做（2026-12-09 第三轮）
+
+克喵实测反馈三个问题：① 收藏/分享点击无反应 ② 竖屏全屏评论从右侧出来（应从底部）③ 竖屏全屏布局需对齐 BiliPai。
+
+**1. 收藏/分享无反应修复**
+- 根因：全屏收藏 `onOpenFavoritePanel()` 只设了 `playerFavoriteOn=true`，**没调 `interactionViewModel.openFavorites()` 加载收藏夹数据**，导致 `favoriteEditor` 为 null、`PlayerFavoriteSidebar` 直接 return
+- 修复：`onFavoriteClick` 先 `openFavorites(playerBiz, reactionTarget)` 加载数据，再 `onOpenFavoritePanel()`
+- 分享：原来是空实现，加 `Toast "分享功能开发中"`
+
+**2. 竖屏评论/收藏改底部弹出**
+- `VideoScreen` 用 `BoxWithConstraints` 派生 `isPortraitScreen = maxWidth < maxHeight`（实际屏幕方向）
+- 评论：横屏 `PlayerCommentSidebar`（右侧抽屉）／竖屏 `ModalBottomSheet` 包 `CommentPanel`
+- 收藏：横屏 `PlayerFavoriteSidebar`（右侧浮层）／竖屏复用现有 `VideoFavoriteSheet`（底部弹窗，即 image#1 样式）
+
+**3. 竖屏全屏布局对齐 BiliPai（image#3）**
+- `VideoPlayerPane`/`VideoPlayerOverlay` 签名加 `isPortraitScreen`
+- **顶栏**：竖屏全屏只显示返回+首页按钮（不显示标题）；横屏全屏显示标题；半屏显示首页按钮（三态合并到一段 if/else）
+- **操作栏**：`PlayerActionBar` 加 `vertical` 参数——竖屏右侧竖排（`Column` + `CenterEnd`）、横屏顶栏下方横排（`Row` + `TopEnd`）；共用 `ActionBarItems` 生成按钮
+- **隐藏截图/UI锁定**：`showLockButtons && !isPortraitScreen` 才显示
+
+| 改动文件 | 说明 |
+|------|------|
+| `PlayerActionBar.kt` | 加 `vertical` 参数，竖排 `Column`/横排 `Row` 切换，抽出 `ActionBarItems` 复用 |
+| `VideoPlayerPane.kt` | 签名/`VideoPlayerOverlay` 加 `isPortraitScreen`；顶栏三态；操作栏按方向切布局；锁定截图按钮竖屏隐藏 |
+| `VideoScreen.kt` | 派生 `isPortraitScreen`；评论/收藏按方向选底部弹窗或右侧抽屉；给 Pane 传 `isPortraitScreen && fullOn` |
+
+### 待实测（克喵第四轮）
+
+- 竖屏全屏：顶栏是否只剩返回+首页、操作栏是否右侧竖排、截图/锁定是否隐藏
+- 竖屏全屏点评论：是否从底部弹出（不再从右侧）
+- 竖屏全屏点收藏：是否底部弹出收藏夹（image#1 样式）
+- 横屏全屏点收藏/分享：是否正常（收藏出右侧浮层、分享出提示）
+- 半屏：操作栏是否完全不显示
+

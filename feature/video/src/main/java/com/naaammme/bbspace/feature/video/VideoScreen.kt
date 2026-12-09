@@ -6,6 +6,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import android.content.res.Configuration
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -44,6 +48,8 @@ import androidx.media3.common.util.UnstableApi
 import com.naaammme.bbspace.core.model.CommentSubject
 import com.naaammme.bbspace.core.model.CommentSubjectTool
 import com.naaammme.bbspace.feature.video.detail.VideoDetailPage
+import com.naaammme.bbspace.feature.comment.CommentPanel
+import com.naaammme.bbspace.feature.video.interaction.VideoFavoriteSheet
 import com.naaammme.bbspace.feature.video.interaction.VideoInteractionViewModel
 import com.naaammme.bbspace.feature.video.player.PlayerCommentSidebar
 import com.naaammme.bbspace.feature.video.player.PlayerFavoriteSidebar
@@ -175,6 +181,8 @@ fun VideoScreen(
         val expandedPlayerW = expandedContentW * 0.54f
         val expandedDetailW = (expandedContentW - expandedPlayerW).coerceAtLeast(0.dp)
         val expandedPlayerH = (maxHeight - statusTop - (playerTopPad * 2)).coerceAtLeast(0.dp)
+        // 二改新增：实际屏幕方向（竖屏全屏 vs 横屏全屏），决定评论/收藏面板从底部还是右侧弹出
+        val isPortraitScreen = maxWidth < maxHeight
 
         Box(modifier = Modifier.fillMaxSize()) {
             if (hostExpanded && !fullOn) {
@@ -218,26 +226,55 @@ fun VideoScreen(
                 // 二改新增：注入交互 VM 供播放器内操作栏使用
                 interactionViewModel = interactionViewModel,
                 onOpenComments = { playerCommentsOn = true },
-                onOpenFavoritePanel = { playerFavoriteOn = true }
+                onOpenFavoritePanel = { playerFavoriteOn = true },
+                // 二改新增：竖屏全屏标识（决定顶栏/操作栏/锁定截图按钮布局差异）
+                isPortraitScreen = isPortraitScreen && fullOn
             )
 
-            // 二改新增：全屏时评论从右侧抽屉弹出（叠加在播放器之上）
+            // 二改新增：全屏时评论面板——横屏右侧抽屉、竖屏底部弹窗
             if (fullOn && playerCommentsOn) {
-                PlayerCommentSidebar(
-                    subject = playerCommentSubject,
-                    onDismiss = { playerCommentsOn = false },
-                    modifier = Modifier.fillMaxSize()
-                )
+                if (isPortraitScreen) {
+                    // 竖屏：底部弹窗（参照 BiliPai）
+                    ModalBottomSheet(
+                        onDismissRequest = { playerCommentsOn = false },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        CommentPanel(
+                            subject = playerCommentSubject,
+                            isActive = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(500.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                        )
+                    }
+                } else {
+                    // 横屏：右侧抽屉
+                    PlayerCommentSidebar(
+                        subject = playerCommentSubject,
+                        onDismiss = { playerCommentsOn = false },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
 
-            // 二改新增：全屏时收藏夹从右侧浮层弹出（半屏由详情页已有的 VideoFavoriteSheet 处理）
+            // 二改新增：全屏时收藏夹面板——横屏右侧浮层、竖屏底部弹窗（复用现有 VideoFavoriteSheet）
             if (fullOn && playerFavoriteOn) {
-                PlayerFavoriteSidebar(
-                    viewModel = interactionViewModel,
-                    detail = playerDetail,
-                    onDismiss = { playerFavoriteOn = false },
-                    modifier = Modifier.fillMaxSize()
-                )
+                if (isPortraitScreen) {
+                    // 竖屏：底部弹窗（直接复用现有 VideoFavoriteSheet，就是 image#1 的样式）
+                    VideoFavoriteSheet(
+                        viewModel = interactionViewModel,
+                        detail = playerDetail
+                    )
+                } else {
+                    // 横屏：右侧浮层
+                    PlayerFavoriteSidebar(
+                        viewModel = interactionViewModel,
+                        detail = playerDetail,
+                        onDismiss = { playerFavoriteOn = false },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
 
             if (hostExpanded && !fullOn) {
