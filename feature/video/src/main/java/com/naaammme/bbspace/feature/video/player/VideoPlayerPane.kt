@@ -1119,6 +1119,32 @@ private fun PlayerCtrlBar(
             )
 
             // 二改：参照 BiliPai 横屏控制栏——播放/全屏用圆形图标，画质/倍速改紧凑胶囊
+            // 二改六轮修正：弹幕开关/发送改为独立一行（进度条与控制行之间、靠右），不再和控制按钮挤同一行
+            //   避免窄屏下倍速/全屏被挤出屏幕（参照 BiliPai PortraitBottomInputBar 独立成层的做法）
+            if (showDanmakuControls) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Spacer(Modifier.weight(1f))
+                    // 弹幕开关图标
+                    CircleIconButton(onClick = onDanmakuToggle) {
+                        DanmakuToggleIcon(
+                            isOn = danmakuOn,
+                            modifier = Modifier.size(24.dp),
+                            tint = if (danmakuOn) Color.White else Color.White.copy(alpha = 0.5f)
+                        )
+                    }
+                    // 弹幕发送图标
+                    CircleIconButton(onClick = onDanmakuSendClick) {
+                        DanmakuSendIcon(size = 24.dp, tint = Color.White)
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1141,22 +1167,6 @@ private fun PlayerCtrlBar(
                         style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
                 Spacer(Modifier.weight(1f))
-                // 二改新增：竖屏全屏底部弹幕控制（弹幕开关 + 发送按钮，参照 BiliPai 竖屏底部栏）
-                if (showDanmakuControls) {
-                    // 弹幕开关图标
-                    CircleIconButton(onClick = onDanmakuToggle) {
-                        DanmakuToggleIcon(
-                            isOn = danmakuOn,
-                            modifier = Modifier.size(24.dp),
-                            tint = if (danmakuOn) Color.White else Color.White.copy(alpha = 0.5f)
-                        )
-                    }
-                    // 弹幕发送图标
-                    CircleIconButton(onClick = onDanmakuSendClick) {
-                        DanmakuSendIcon(size = 24.dp, tint = Color.White)
-                    }
-                    Spacer(Modifier.width(4.dp))
-                }
                 // 音频胶囊（紧凑，不用 weight）
                 if (audioOn) {
                     CtrlPill(text = audioText, onClick = onAudioClick)
