@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -363,17 +365,18 @@ internal fun VideoPlayerPane(
                     IconButton(onClick = { showCtrl = true; viewModel.showDanmakuSendPanel() }) {
                         DanmakuSendIcon(size = 24.dp, tint = Color.White)
                     }
-                    Text(
-                        text = if (danmakuOn) "弹幕" else "弹幕关",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White,
-                        modifier = Modifier
-                            .clickable {
-                                showCtrl = true
-                                viewModel.toggleDanmaku()
-                            }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
+                    // 二改：弹幕开关改为图标（BiliPai 同款 A 字，关闭时加斜杠）
+                    IconButton(
+                        onClick = {
+                            showCtrl = true
+                            viewModel.toggleDanmaku()
+                        }
+                    ) {
+                        DanmakuToggleIcon(
+                            isOn = danmakuOn,
+                            tint = if (danmakuOn) Color.White else Color.White.copy(alpha = 0.5f)
+                        )
+                    }
                     IconButton(
                         onClick = {
                             showCtrl = true
@@ -899,12 +902,14 @@ private fun PlayerCtrlBarHost(
     }
 
     PlayerCtrlBar(
-        playText = if (state.isPlaying) "暂停" else "播放",
-        timeText = formatPlaybackTime(barMs, durationMs),
+        // 二改：播放/全屏改图标，参数由文本换为状态布尔；时间拆竖排两行
+        isPlaying = state.isPlaying,
+        positionText = formatDuration(barMs),
+        durationText = formatDuration(durationMs),
         audioText = state.currentAudio?.let { getAudioName(it.id, short = true) } ?: "音频",
         qualityText = getQualityName(state.playbackSource, state.currentStream),
         speedText = formatSpeed(state.speed),
-        fullText = if (isFull) "还原" else "全屏",
+        isFull = isFull,
         sliderVal = sliderVal,
         sliderOn = durationMs > 0L,
         audioOn = (state.playbackSource?.audios?.size ?: 0) > 1,
@@ -931,12 +936,14 @@ private fun PlayerCtrlBarHost(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerCtrlBar(
-    playText: String,
-    timeText: String,
+    // 二改：播放/全屏改图标，参数由文本换为状态布尔
+    isPlaying: Boolean,
+    positionText: String,
+    durationText: String,
     audioText: String,
     qualityText: String,
     speedText: String,
-    fullText: String,
+    isFull: Boolean,
     sliderVal: Float,
     sliderOn: Boolean,
     audioOn: Boolean,
@@ -995,84 +1002,66 @@ private fun PlayerCtrlBar(
                     .fillMaxWidth()
             )
 
+            // 二改：参照 BiliPai 横屏控制栏——播放/全屏用圆形图标，画质/倍速改紧凑胶囊
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                CtrlBtn(
-                    text = playText,
-                    on = true,
-                    onClick = onTogglePlay,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = timeText,
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.widthIn(min = 64.dp)
-                )
-                CtrlBtn(
-                    text = audioText,
-                    on = audioOn,
-                    onClick = onAudioClick,
-                    modifier = Modifier.weight(1f)
-                )
-                CtrlBtn(
-                    text = qualityText,
-                    on = qualityOn,
-                    onClick = onQualityClick,
-                    modifier = Modifier.weight(1f)
-                )
-                CtrlBtn(
-                    text = speedText,
-                    on = true,
-                    onClick = onSpeedClick,
-                    modifier = Modifier.weight(1f)
-                )
-                CtrlBtn(
-                    text = fullText,
-                    on = true,
-                    onClick = onFullClick,
-                    modifier = Modifier.weight(1f)
-                )
+                // 播放/暂停圆形图标
+                CircleIconButton(onClick = onTogglePlay) {
+                    if (isPlaying) PauseIcon() else PlayIcon()
+                }
+                // 时间竖排（当前位置 / 总时长），参照 BiliPai 两行样式
+                Column(
+                    modifier = Modifier.widthIn(min = 52.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
+                    Text(text = positionText, color = Color.White,
+                        style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    Text(text = durationText, color = Color.White.copy(alpha = 0.6f),
+                        style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
+                Spacer(Modifier.weight(1f))
+                // 音频胶囊（紧凑，不用 weight）
+                if (audioOn) {
+                    CtrlPill(text = audioText, onClick = onAudioClick)
+                }
+                // 画质胶囊（紧凑）
+                CtrlPill(text = qualityText, onClick = onQualityClick)
+                // 倍速胶囊（紧凑）
+                CtrlPill(text = speedText, onClick = onSpeedClick)
+                Spacer(Modifier.width(4.dp))
+                // 全屏/半屏圆形图标
+                CircleIconButton(onClick = onFullClick) {
+                    if (isFull) ExitFullscreenIcon() else FullscreenIcon()
+                }
             }
         }
     }
 }
 
+// 二改：紧凑胶囊按钮（画质/倍速/音频），自适应内容宽度，不再均分占满
 @Composable
-private fun CtrlBtn(
+private fun CtrlPill(
     text: String,
-    on: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bg = if (on) {
-        Color.White.copy(alpha = 0.14f)
-    } else {
-        Color.White.copy(alpha = 0.08f)
-    }
-    val fg = if (on) {
-        Color.White
-    } else {
-        Color.White.copy(alpha = 0.45f)
-    }
-
     Box(
         modifier = modifier
             .heightIn(min = 28.dp)
             .clip(MaterialTheme.shapes.small)
-            .background(bg)
-            .clickable(enabled = on, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+            .background(Color.White.copy(alpha = 0.14f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            color = fg,
+            color = Color.White,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -1089,11 +1078,4 @@ private fun readPlayerTopMetaText(
         ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         ?.takeIf { it in 0..100 }
     return if (battery != null) "$time  ${battery}%" else time
-}
-
-private fun formatPlaybackTime(
-    posMs: Long,
-    durMs: Long
-): String {
-    return "${formatDuration(posMs)} / ${formatDuration(durMs)}"
 }

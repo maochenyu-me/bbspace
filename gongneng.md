@@ -532,3 +532,48 @@
 4. `feature/video/build.gradle.kts` 新增 `icons-extended` 依赖，上游若也改需合并
 5. **弹幕拉取走 gRPC、发送走 HTTP web 端点**（两套协议/鉴权），勿混用
 
+---
+
+## 播放器控制栏图标化（feat/player-ctrl-icons，2026-12-09）
+
+参考 BiliPai 横屏控制栏截图，把本项目播放器底部控制栏从「纯文字均分按钮」改成「图标 + 紧凑胶囊」，解决画质/倍速占比过大的问题。
+
+### 新增文件
+
+| 文件 | 位置 | 说明 |
+|------|------|------|
+| `PlayerCtrlIcons.kt` | `feature/video/.../player/` | 播放器控制栏圆形图标集合，全部纯 Canvas 绘制（不依赖图标字体/资源）。`CircleIconButton`（半透明白底 alpha 0.16 圆形容器）、`PlayIcon`（右向三角）、`PauseIcon`（双竖条）、`FullscreenIcon`（四角朝外）、`ExitFullscreenIcon`（四角朝内）、`DanmakuToggleIcon`（A 字，关态加斜杠） |
+
+### 改动文件
+
+| 文件 | 位置 | 改动内容 |
+|------|------|----------|
+| `VideoPlayerPane.kt` | `feature/video/` | **顶栏弹幕开关**：「弹幕/弹幕关」文字按钮 → `DanmakuToggleIcon` 圆形图标（开态白色、关态半透明 + 斜杠）。**底部控制栏**：① 播放/暂停文字按钮 → `CircleIconButton` + Play/Pause 图标；② 全屏/还原文字按钮 → `CircleIconButton` + Fullscreen/ExitFullscreen 图标；③ 画质/倍速/音频 `CtrlBtn`（`weight(1f)` 均分占满）→ `CtrlPill` 紧凑胶囊（自适应内容宽、去 weight）；④ 时间「00:04 / 00:41」横排 → 竖排两行（当前位置白 + 总时长半透明），中间用 `Spacer(weight(1f))` 把图标按钮组推到右侧（对齐 BiliPai 布局） |
+
+### PlayerCtrlBar 参数变更
+
+```kotlin
+// 旧（文本驱动）
+playText: String, timeText: String, fullText: String
+// 新（状态驱动，播放/全屏由 UI 根据 isPlaying/isFull 决定画哪个图标）
+isPlaying: Boolean, positionText: String, durationText: String, isFull: Boolean
+```
+
+调用处：`positionText = formatDuration(barMs)`、`durationText = formatDuration(durationMs)`、`isPlaying = state.isPlaying`、`isFull = isFull`。
+
+### 清理
+
+- 删除 `CtrlBtn`（被 `CtrlPill` 取代）
+- 删除 `formatPlaybackTime(posMs, durMs)`（时间改竖排后无人调用，改用 `formatDuration` 分别格式化）
+
+### 上游合并注意
+
+1. `PlayerCtrlBar` 签名变更（playText/timeText/fullText → isPlaying/positionText/durationText/isFull），上游若也改播放器控制栏需仔细对比
+2. `VideoPlayerPane.kt` 底部 Row 结构重构（图标 + 竖排时间 + Spacer + 胶囊），上游若也改需合并
+3. `PlayerCtrlIcons.kt` 是本仓库独有，同步上游时属新增文件、无冲突
+
+### 待实测（克喵）
+
+- 横屏控制栏：播放/暂停、全屏/半屏图标是否清晰可点，画质/倍速胶囊是否紧凑不再占满
+- 顶栏弹幕开关图标：开/关态区分是否明显（关态半透明 + 斜杠）
+
