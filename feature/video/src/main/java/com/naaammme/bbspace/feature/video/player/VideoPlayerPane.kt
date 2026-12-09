@@ -374,6 +374,7 @@ internal fun VideoPlayerPane(
                     ) {
                         DanmakuToggleIcon(
                             isOn = danmakuOn,
+                            modifier = Modifier.size(24.dp),
                             tint = if (danmakuOn) Color.White else Color.White.copy(alpha = 0.5f)
                         )
                     }

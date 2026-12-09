@@ -577,3 +577,14 @@ isPlaying: Boolean, positionText: String, durationText: String, isFull: Boolean
 - 横屏控制栏：播放/暂停、全屏/半屏图标是否清晰可点，画质/倍速胶囊是否紧凑不再占满
 - 顶栏弹幕开关图标：开/关态区分是否明显（关态半透明 + 斜杠）
 
+### 修复（首轮实测反馈，2026-12-09）
+
+克喵实测截图反馈：**弹幕开关图标没了、播放/全屏图标太小且错位到左上角**。
+
+根因（`PlayerCtrlIcons.kt`）：所有图标用**固定像素坐标**绘制（如 `moveTo(3f, 2f)`），而 Canvas 实际是 16dp 小区域——图标只占左上一小块，再被 `contentAlignment=Center` 居中，视觉上又小又偏；弹幕 A 字图标在顶栏 24dp IconButton 里更显小、被顶部渐变背景吃掉看不清。
+
+修复：
+1. **全部图标改相对坐标**——`Canvas` 内先取 `val w = size.width; val h = size.height`，所有点用 `w/h` 百分比表示，图标自动撑满给定区域、不再偏移
+2. **`CircleIconButton` 嵌套居中 Box**——`content` 包在 `size * 0.55f` 的居中 Box 里，图标明确居中在按钮中央（按钮默认 36→40dp）
+3. **`DanmakuToggleIcon` 加大**——Canvas 默认 18→22dp，顶栏调用处显式传 `Modifier.size(24.dp)`，与发送按钮一致
+

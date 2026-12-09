@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 internal fun CircleIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 36.dp,
+    size: Dp = 40.dp,
     content: @Composable () -> Unit
 ) {
     Box(
@@ -44,20 +44,27 @@ internal fun CircleIconButton(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        content()
+        Box(
+            modifier = Modifier.size(size * 0.55f),
+            contentAlignment = Alignment.Center
+        ) {
+            content()
+        }
     }
 }
 
 /**
- * 播放图标（右向三角）
+ * 播放图标（右向三角）——撑满给定的方形区域
  */
 @Composable
 internal fun PlayIcon(modifier: Modifier = Modifier, tint: Color = Color.White) {
-    Canvas(modifier.size(16.dp)) {
+    Canvas(modifier.size(18.dp)) {
+        val w = this.size.width
+        val h = this.size.height
         val path = Path().apply {
-            moveTo(3f, 2f)
-            lineTo(13f, 8f)
-            lineTo(3f, 14f)
+            moveTo(w * 0.2f, h * 0.1f)
+            lineTo(w * 0.85f, h * 0.5f)
+            lineTo(w * 0.2f, h * 0.9f)
             close()
         }
         drawPath(path, tint)
@@ -65,14 +72,16 @@ internal fun PlayIcon(modifier: Modifier = Modifier, tint: Color = Color.White) 
 }
 
 /**
- * 暂停图标（双竖条）
+ * 暂停图标（双竖条）——撑满给定的方形区域
  */
 @Composable
 internal fun PauseIcon(modifier: Modifier = Modifier, tint: Color = Color.White) {
-    Canvas(modifier.size(16.dp)) {
-        val barWidth = 3f
-        drawRect(tint, topLeft = Offset(3f, 2f), size = Size(barWidth, 12f))
-        drawRect(tint, topLeft = Offset(10f, 2f), size = Size(barWidth, 12f))
+    Canvas(modifier.size(18.dp)) {
+        val w = this.size.width
+        val h = this.size.height
+        val barWidth = w * 0.22f
+        drawRect(tint, topLeft = Offset(w * 0.2f, h * 0.1f), size = Size(barWidth, h * 0.8f))
+        drawRect(tint, topLeft = Offset(w * 0.58f, h * 0.1f), size = Size(barWidth, h * 0.8f))
     }
 }
 
@@ -81,26 +90,29 @@ internal fun PauseIcon(modifier: Modifier = Modifier, tint: Color = Color.White)
  */
 @Composable
 internal fun FullscreenIcon(modifier: Modifier = Modifier, tint: Color = Color.White) {
-    Canvas(modifier.size(16.dp)) {
-        val s = Stroke(1.8f)
+    Canvas(modifier.size(18.dp)) {
+        val w = this.size.width
+        val h = this.size.height
+        val arm = w * 0.28f
+        val s = Stroke(width = w * 0.1f)
         // 左上角
         drawPath(
-            Path().apply { moveTo(1f, 5f); lineTo(1f, 1f); lineTo(5f, 1f) },
+            Path().apply { moveTo(0f, arm); lineTo(0f, 0f); lineTo(arm, 0f) },
             tint, style = s
         )
         // 右上角
         drawPath(
-            Path().apply { moveTo(11f, 1f); lineTo(15f, 1f); lineTo(15f, 5f) },
+            Path().apply { moveTo(w - arm, 0f); lineTo(w, 0f); lineTo(w, arm) },
             tint, style = s
         )
         // 右下角
         drawPath(
-            Path().apply { moveTo(15f, 11f); lineTo(15f, 15f); lineTo(11f, 15f) },
+            Path().apply { moveTo(w, h - arm); lineTo(w, h); lineTo(w - arm, h) },
             tint, style = s
         )
         // 左下角
         drawPath(
-            Path().apply { moveTo(5f, 15f); lineTo(1f, 15f); lineTo(1f, 11f) },
+            Path().apply { moveTo(arm, h); lineTo(0f, h); lineTo(0f, h - arm) },
             tint, style = s
         )
     }
@@ -111,22 +123,25 @@ internal fun FullscreenIcon(modifier: Modifier = Modifier, tint: Color = Color.W
  */
 @Composable
 internal fun ExitFullscreenIcon(modifier: Modifier = Modifier, tint: Color = Color.White) {
-    Canvas(modifier.size(16.dp)) {
-        val s = Stroke(1.8f)
+    Canvas(modifier.size(18.dp)) {
+        val w = this.size.width
+        val h = this.size.height
+        val arm = w * 0.28f
+        val s = Stroke(width = w * 0.1f)
         drawPath(
-            Path().apply { moveTo(1f, 1f); lineTo(5f, 1f); lineTo(5f, 5f) },
+            Path().apply { moveTo(0f, 0f); lineTo(arm, 0f); lineTo(arm, arm) },
             tint, style = s
         )
         drawPath(
-            Path().apply { moveTo(15f, 1f); lineTo(15f, 5f); lineTo(11f, 5f) },
+            Path().apply { moveTo(w, 0f); lineTo(w, arm); lineTo(w - arm, arm) },
             tint, style = s
         )
         drawPath(
-            Path().apply { moveTo(15f, 15f); lineTo(11f, 15f); lineTo(11f, 11f) },
+            Path().apply { moveTo(w, h); lineTo(w - arm, h); lineTo(w - arm, h - arm) },
             tint, style = s
         )
         drawPath(
-            Path().apply { moveTo(1f, 15f); lineTo(1f, 11f); lineTo(5f, 11f) },
+            Path().apply { moveTo(0f, h); lineTo(0f, h - arm); lineTo(arm, h - arm) },
             tint, style = s
         )
     }
@@ -143,38 +158,40 @@ internal fun DanmakuToggleIcon(
     modifier: Modifier = Modifier,
     tint: Color = Color.White
 ) {
-    Canvas(modifier.size(18.dp)) {
-        val s = Stroke(1.6f)
+    Canvas(modifier.size(22.dp)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = w * 0.09f
 
-        // A 字左腿：从底部左到顶点
+        // A 字左腿
         drawLine(
             color = tint,
-            start = Offset(2f, 14f),
-            end = Offset(9f, 3f),
-            strokeWidth = 1.6f
+            start = Offset(w * 0.08f, h * 0.9f),
+            end = Offset(w * 0.5f, h * 0.12f),
+            strokeWidth = stroke
         )
-        // A 字右腿：从顶点到底部右
+        // A 字右腿
         drawLine(
             color = tint,
-            start = Offset(9f, 3f),
-            end = Offset(16f, 14f),
-            strokeWidth = 1.6f
+            start = Offset(w * 0.5f, h * 0.12f),
+            end = Offset(w * 0.92f, h * 0.9f),
+            strokeWidth = stroke
         )
         // A 字横杠
         drawLine(
             color = tint,
-            start = Offset(4.5f, 10f),
-            end = Offset(13.5f, 10f),
-            strokeWidth = 1.6f
+            start = Offset(w * 0.22f, h * 0.62f),
+            end = Offset(w * 0.78f, h * 0.62f),
+            strokeWidth = stroke
         )
 
-        // 关闭时加斜杠（从左上到右下）
+        // 关闭时加斜杠
         if (!isOn) {
             drawLine(
                 color = Color.White,
-                start = Offset(1f, 1f),
-                end = Offset(17f, 17f),
-                strokeWidth = 2f
+                start = Offset(w * 0.05f, h * 0.05f),
+                end = Offset(w * 0.95f, h * 0.95f),
+                strokeWidth = stroke * 1.3f
             )
         }
     }
