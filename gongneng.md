@@ -602,3 +602,37 @@ isPlaying: Boolean, positionText: String, durationText: String, isFull: Boolean
 - **弹幕开关**：BiliPai 的 dm_on/dm_off 是自定义图标字体（需 `.ttf` 资源，本仓库不引入），改为 **Canvas 复刻 PiliPlus 弹幕气泡字形**——圆角矩形气泡 + 右下角小指针 + 内部两条短竖线代表弹幕文字，关闭态加贯穿斜杠；尺寸对齐 24dp
 - `CircleIconButton` 去掉多余的嵌套居中 Box（图标自带正确尺寸，Material Icon 居中由容器 `contentAlignment` 处理）
 
+## 播放器内悬浮操作栏（feat/player-action-bar，2026-12-09）
+
+参照 BiliPai，**全屏时**在顶栏下方右侧加一排**横排**圆形图标 + 数字角标：评论 / 点赞 / 投币 / 收藏 / 分享。逻辑复用已有 `VideoInteractionViewModel` / `VideoReactionRepository`。
+
+克喵关键反馈（两轮）：
+1. 初版做成竖排在右侧居中、半屏也显示 → 克喵要求**半屏不显示、全屏改横排**（参照截图：全屏顶栏下方一排）
+2. 据此重做：显示条件加 `isFull`，布局改 `Row` 横排，位置对齐 `TopEnd` + 顶栏下方
+
+### 新增文件
+
+| 文件 | 模块 | 说明 |
+|------|------|------|
+| `PlayerActionBar.kt` | `feature/video/.../player/` | 全屏悬浮操作栏（横排 `Row`）+ 单项 `PlayerActionItem`（圆形半透明底 + 居中图标 + 下方数字角标）+ 投币对话框 `PlayerCoinDialog`。图标全走 `AppIcons`（ThumbUp/Star/Coin/Share/Comment），按图标约定不手绘 |
+| `PlayerSidePanels.kt` | `feature/video/.../player/` | `PlayerCommentSidebar`（横屏评论右侧抽屉，内嵌 `CommentPanel`）+ `PlayerFavoriteSidebar`（横屏收藏右侧浮层，复用 favoriteEditor）。含遮罩点击关闭 + BackHandler |
+
+### 改动文件
+
+| 文件 | 模块 | 说明 |
+|------|------|------|
+| `VideoPlayerPane.kt` | `feature/video/.../player/` | 签名加 `interactionViewModel`/`onOpenComments`/`onOpenFavoritePanel`；主 Box 内挂横排操作栏（`isFull && showCtrl` 才显示、对齐 `TopEnd` + statusBarsPadding + top 44dp）；局部变量 `playerSrc` 规避委托属性智能转换 |
+| `VideoScreen.kt` | `feature/video/` | 新增 `playerCommentsOn`/`playerFavoriteOn` 状态；全屏 `SideEffect` bindDetail（半屏交给详情页）；派生 `playerCommentSubject`；全屏收集 `messages` toast（`fullOn` 作 key）；给 Pane 传新参；渲染评论/收藏侧边面板（仅 fullOn） |
+
+### 交互逻辑（复用，未改后端）
+
+- 点赞 `toggleLike`；投币 `addCoins`（对话框选 1/2 枚）；收藏 `openFavorites`→全屏右侧浮层；分享暂占位
+- 数据源 `VideoDetail.stat`（reply/like/coin/fav/share 均 String）+ `isLiked`/`hasCoin`/`isFavorite`
+- 可见性：点赞/投币需 UGC 且 reactionTarget 非空；收藏需 actionId 非空且非 PUGV
+
+### 上游合并注意
+
+1. `VideoPlayerPane.kt` 签名加 3 参数 + 主 Box 内新增横排操作栏块
+2. `VideoScreen.kt` 新增 bindDetail/toast/评论 subject/面板状态与渲染
+3. `PlayerActionBar`/`PlayerSidePanels` 为二改独有新文件
+

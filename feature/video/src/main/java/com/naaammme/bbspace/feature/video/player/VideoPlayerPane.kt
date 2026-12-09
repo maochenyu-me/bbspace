@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
@@ -105,7 +106,11 @@ internal fun VideoPlayerPane(
     isFull: Boolean,
     onToggleFull: () -> Unit,
     onBackClick: () -> Unit,
-    onGoHome: () -> Unit
+    onGoHome: () -> Unit,
+    // 二改新增：播放器内悬浮操作栏（评论/点赞/投币/收藏/分享），仅全屏横排显示
+    interactionViewModel: com.naaammme.bbspace.feature.video.interaction.VideoInteractionViewModel? = null,
+    onOpenComments: () -> Unit = {},
+    onOpenFavoritePanel: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -405,6 +410,54 @@ internal fun VideoPlayerPane(
                     .align(Alignment.CenterEnd)
                     .fillMaxSize()
             )
+        }
+
+        // 二改新增：播放器内悬浮操作栏（评论/点赞/投币/收藏/分享）——仅全屏显示、横排在顶栏下方（参照 BiliPai）
+        val interactionDetail = interactionViewModel?.detail
+        // 局部变量规避委托属性无法智能转换非空的问题
+        val playerSrc = state.src
+        val playerBiz = state.biz
+        val playerAid = state.ids.aid
+        val playerActionId = state.pageActionId
+        val reactionTarget = if (interactionDetail != null && playerAid > 0L && playerSrc != null) {
+            com.naaammme.bbspace.core.video.VideoInteractionTarget(playerAid, playerSrc, playerActionId)
+        } else null
+        val isUgc = playerBiz == com.naaammme.bbspace.core.model.PlayBiz.UGC
+        val isPugv = playerBiz == com.naaammme.bbspace.core.model.PlayBiz.PUGV
+        if (isFull && showCtrl && interactionDetail != null) {
+            var showCoinDialog by remember { mutableStateOf(false) }
+            PlayerActionBar(
+                replyCount = interactionDetail.stat?.reply,
+                likeCount = interactionDetail.stat?.like,
+                isLiked = interactionDetail.isLiked,
+                canLike = reactionTarget != null && isUgc,
+                coinCount = interactionDetail.stat?.coin,
+                hasCoin = interactionDetail.hasCoin,
+                canCoin = reactionTarget != null && isUgc,
+                favCount = interactionDetail.stat?.fav,
+                isFavorite = interactionDetail.isFavorite,
+                canFavorite = reactionTarget != null && playerActionId != null && !isPugv,
+                shareCount = interactionDetail.stat?.share,
+                onCommentClick = onOpenComments,
+                onLikeClick = { reactionTarget?.let { interactionViewModel.toggleLike(it) } },
+                onCoinClick = { if (reactionTarget != null) showCoinDialog = true },
+                // 全屏走 VideoScreen 的右侧浮层（半屏不显示操作栏，故此处恒为全屏）
+                onFavoriteClick = { if (reactionTarget != null && playerActionId != null) onOpenFavoritePanel() },
+                onShareClick = { },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 44.dp, end = 12.dp)
+            )
+            if (showCoinDialog && reactionTarget != null) {
+                PlayerCoinDialog(
+                    onDismiss = { showCoinDialog = false },
+                    onCoin = { count ->
+                        showCoinDialog = false
+                        interactionViewModel.addCoins(reactionTarget, count)
+                    }
+                )
+            }
         }
     }
 

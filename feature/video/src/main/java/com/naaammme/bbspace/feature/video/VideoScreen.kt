@@ -34,12 +34,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
+import com.naaammme.bbspace.core.model.CommentSubject
+import com.naaammme.bbspace.core.model.CommentSubjectTool
 import com.naaammme.bbspace.feature.video.detail.VideoDetailPage
 import com.naaammme.bbspace.feature.video.interaction.VideoInteractionViewModel
+import com.naaammme.bbspace.feature.video.player.PlayerCommentSidebar
+import com.naaammme.bbspace.feature.video.player.PlayerFavoriteSidebar
 import com.naaammme.bbspace.feature.video.player.VideoPlayerPane
 import java.util.Locale
 
@@ -56,6 +63,9 @@ fun VideoScreen(
 ) {
     val playback = viewModel.videoState.collectAsStateWithLifecycle()
     val autoRotateFullscreen by viewModel.autoRotateFullscreen.collectAsStateWithLifecycle()
+    // 二改新增：播放器内操作栏 -> 评论/收藏面板状态
+    var playerCommentsOn by rememberSaveable { mutableStateOf(false) }
+    var playerFavoriteOn by rememberSaveable { mutableStateOf(false) }
     val act = LocalActivity.current
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
     val isExpandedWidth = windowSizeClass.isWidthAtLeastBreakpoint(840)
@@ -83,6 +93,29 @@ fun VideoScreen(
     if (hostExpanded) {
         BackHandler {
             handleBack()
+        }
+    }
+
+    // 二改新增：全屏时详情页不挂载，由 VideoScreen 负责 bindDetail，保证操作栏拿到 detail（半屏交给详情页，避免重复绑定）
+    val playerDetail = playback.value.detail
+    if (fullOn) {
+        SideEffect { interactionViewModel.bindDetail(playerDetail) }
+    }
+
+    // 二改新增：评论 subject 派生（全屏时详情页 pager 不在，操作栏评论按钮走这里）
+    val playerCommentSubject = remember(playback.value.ids.aid, playback.value.src) {
+        val aid = playback.value.ids.aid.takeIf { it > 0L }
+        val src = playback.value.src
+        if (aid != null && src != null) CommentSubjectTool.video(aid, src) else null
+    }
+
+    // 二改新增：全屏时操作反馈 toast（横屏详情页不挂载，toast 由 VideoScreen 收集；fullOn 作为 key，进出全屏切换收集者）
+    val playerToastContext = LocalContext.current.applicationContext
+    LaunchedEffect(interactionViewModel, playerToastContext, fullOn) {
+        if (fullOn) {
+            interactionViewModel.messages.collect { message ->
+                Toast.makeText(playerToastContext, message, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -181,8 +214,31 @@ fun VideoScreen(
                 isFull = fullOn,
                 onToggleFull = { isFull = !isFull },
                 onBackClick = handleBack,
-                onGoHome = onGoHome
+                onGoHome = onGoHome,
+                // 二改新增：注入交互 VM 供播放器内操作栏使用
+                interactionViewModel = interactionViewModel,
+                onOpenComments = { playerCommentsOn = true },
+                onOpenFavoritePanel = { playerFavoriteOn = true }
             )
+
+            // 二改新增：全屏时评论从右侧抽屉弹出（叠加在播放器之上）
+            if (fullOn && playerCommentsOn) {
+                PlayerCommentSidebar(
+                    subject = playerCommentSubject,
+                    onDismiss = { playerCommentsOn = false },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            // 二改新增：全屏时收藏夹从右侧浮层弹出（半屏由详情页已有的 VideoFavoriteSheet 处理）
+            if (fullOn && playerFavoriteOn) {
+                PlayerFavoriteSidebar(
+                    viewModel = interactionViewModel,
+                    detail = playerDetail,
+                    onDismiss = { playerFavoriteOn = false },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
 
             if (hostExpanded && !fullOn) {
                 VideoDetailPage(
