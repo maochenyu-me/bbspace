@@ -478,3 +478,57 @@
 5. `feature/home/build.gradle.kts` 新增 `core:video` 依赖，上游若也改该依赖需合并
 6. `feature/settings/.../homeTab/HomeTabSettingsScreen.kt` 用到 `KeyboardArrowUp/Down`（`material-icons-core` 基础集合，已 `api` 引入），无需额外依赖
 
+---
+
+## 弹幕发送（feat/danmaku-send，2026-12-09）
+
+### 新增文件
+
+| 文件 | 位置 | 说明 |
+|------|------|------|
+| `DanmakuSendRepository.kt` | `core/video/.../core/video/` | 视频弹幕发送仓库，走 web 端点（Cookie + csrf 鉴权，非 appkey 签名）。`send()` 普通/彩色弹幕、`sendAttentionCommand()` 内嵌关注按钮弹幕、`canSend()` 判断登录态。companion 暴露 `DEFAULT_COLOR/MODE_ROLLING/MODE_TOP/MODE_BOTTOM/DEFAULT_FONT_SIZE/MAX_LENGTH` 常量。**二改补充：加 Logger 日志**——请求参数（aid/cid/进度/颜色/模式/字号）、成功 dmid、失败原因、登录态缺失细节（cookie/csrf 有无），TAG=`DanmakuSend` |
+| `DanmakuSendPanel.kt` | `feature/video/.../feature/video/player/` | 弹幕发送底部面板（ModalBottomSheet）：输入栏（TextFormat 样式按钮 + 输入框 + 清空 + 发送）+ 样式区（字体大小/弹幕位置/弹幕颜色/更多发送选项→内嵌关注按钮）。颜色色块单行横向滚动不裁切 |
+
+### 改动文件
+
+| 文件 | 位置 | 改动内容 |
+|------|------|----------|
+| `BiliRestClient.kt` | `infra/network-http/` | 新增 `postForm(url, params, headers, profile)`：web 端点表单 POST（不做 appkey 签名），调用方自行传 Cookie/Referer/Origin，返回 JSONObject 由调用方校验 code |
+| `DanmakuSendRepository.kt` 注入 | `core/video/` | `@Inject` 注入 `BiliRestClient` + `AuthStore`；`resolveAuth()` 从 `AuthStore.getSavedCredential().cookies` 取 bili_jct 做 csrf、拼 Cookie header |
+| `VideoViewModel.kt` | `feature/video/` | 注入 `DanmakuSendRepository`；新增 `danmakuSendVisible`/`isSendingDanmaku`/`toast` StateFlow 与 `showDanmakuSendPanel()`/`hideDanmakuSendPanel()`/`sendDanmaku()`/`showToast()`/`clearToast()`/`isLoggedIn()`。发送取 `videoState.value.ids`(aid/cid) + `player.value.currentPosition`(progress)。已移除误加的 authStore 注入（feature:video 无法直接依赖 core:auth） |
+| `VideoPlayerPane.kt` | `feature/video/` | 顶栏「弹幕」开关**左侧**新增发送按钮（`Icons.Outlined.TextFormat`）；底部播放器层级外挂 `DanmakuSendPanel`（横竖屏全宽、不遮挡现有 UI）；`LaunchedEffect(message)` 弹 toast 并延时 clearToast |
+| `DanmakuSendPanel.kt` | `feature/video/.../player/` | 面板内容 Column 加 `.windowInsetsPadding(WindowInsets.displayCutout)`：横屏时避开挖孔屏左右切口，防止「字体大小」等文字被圆孔遮挡（竖屏 displayCutout 左右 insets 为 0 不受影响） |
+| `DanmakuSendIcon.kt`（新增） | `feature/video/.../player/` | **二改新增：弹幕发送按钮图标**，照搬 BiliPai `PiliPlusDanmakuSendIcon`——圆角方框 + 两条天线 + 中间「弹」字 + 右下角发送箭头，纯 Canvas 绘制**不依赖自定义字体**（BiliPai 原版依赖 piliplus_custom_icons 字体，但那只用于设置齿轮图标）。参数 `size`（默认 24dp）+ `tint`（默认白色） |
+| `VideoPlayerPane.kt`（顶栏按钮） | `feature/video/` | 发送按钮图标从 `Icons.Outlined.TextFormat` 换成自定义 `DanmakuSendIcon`（与 BiliPai 一致），并移除无用的 TextFormat import |
+| `DanmakuOverlayState.kt` | `infra/player/.../danmaku/` | **二改补充：新增 `appendSentDanmaku(text, color, mode, fontSize)`**——把"自己发送的弹幕"本地即时上屏，文本套 `『 』` 书名号作为是自己发的视觉标记（参照 BiliPai addLocalDanmaku）；显示时间 = 当前播放位置 + 100ms、priority=2、weight=Int.MAX_VALUE 避免被本地规则过滤。新增常量 `SENT_DANMAKU_LEAD_MS/PRIORITY/ID` |
+| `VideoPlayerPane.kt`（事件收集） | `feature/video/` | 在 `VideoDanmakuLayer` 下方新增 `LaunchedEffect(viewModel)` 收集 `viewModel.danmakuSentEvent`，收到后调 `danmakuOverlayState.appendSentDanmaku()` 即时上屏（不依赖服务端刷新弹幕列表） |
+| `build.gradle.kts` | `feature/video/` | 新增 `implementation(libs.androidx.compose.material.icons.extended)`（TextFormat/Check 图标；feature/search、feature/settings 已有先例） |
+
+### 发送端点
+
+- 普通弹幕：`POST https://api.bilibili.com/x/v2/dm/post`
+  - 表单字段：`oid`(cid)、`aid`、`type=1`、`msg`、`progress`(ms)、`color`(十进制 RGB)、`fontsize`(18/25)、`mode`(1滚动/5置顶/4置底)、`pool=0`、`plat=1`、`csrf`(=bili_jct)
+  - Header：`Cookie`(SESSDATA+bili_jct)、`Referer`/`Origin`=https://www.bilibili.com
+  - 响应：`data.dmid` / `data.dmid_str`
+- 内嵌关注按钮：`POST https://api.bilibili.com/x/v2/dm/command/post`
+  - 表单字段：`type=5`、`aid`、`cid`、`progress`、`plat=1`、`data={"duration":6000,"posX":240,"posY":160}`、`csrf`
+
+### 视觉参考
+
+- 参考 BiliPai `DanmakuSendDialog.kt` + `DanmakuColorOptions.kt` + `DanmakuComposerPolicy.kt`
+- 颜色预设（12 色）：白 0xFFFFFF / 红 0xFE0302 / 橙 0xFF7204 / 金 0xFFAA02 / 黄 0xFFD302 / 黄绿 0xA0EE00 / 绿 0x00CD00 / 青 0x019899 / 蓝 0x4266BE / 天蓝 0x89D5FF / 紫 0xCC0273 / 黑 0x222222
+
+### 待验证（克喵实测）
+
+1. **登录态 cookie 是否含 bili_jct**：`AuthRepository.parseCredential` 全量存了登录响应 cookie，但未确认一定含 bili_jct。若缺失，`canSend()` 返回 false、发送抛 "当前登录态不支持发送弹幕"，需重新登录（web 登录）才能用
+2. **command 弹幕（内嵌关注按钮）是 UP 主/特定权益功能**：普通账号发送可能返回错误，属预期
+3. 横竖屏均正常：面板在播放器 Box 层级外，全宽 ModalBottomSheet + imePadding/navigationBarsPadding，不遮挡不裁切现有 UI
+
+### 上游合并注意
+
+1. `BiliRestClient.kt` 新增 `postForm()` 方法，若上游改动该文件需对比合并
+2. `VideoViewModel.kt` 构造函数新增 `DanmakuSendRepository` 注入 + 多个 StateFlow，上游若也改该 VM 需仔细对比
+3. `VideoPlayerPane.kt` 顶栏 Row 新增发送按钮 + 底部挂面板，上游若重构顶栏需合并
+4. `feature/video/build.gradle.kts` 新增 `icons-extended` 依赖，上游若也改需合并
+5. **弹幕拉取走 gRPC、发送走 HTTP web 端点**（两套协议/鉴权），勿混用
+

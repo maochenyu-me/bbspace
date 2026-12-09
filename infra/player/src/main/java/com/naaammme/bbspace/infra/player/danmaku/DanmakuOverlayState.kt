@@ -197,6 +197,50 @@ class DanmakuOverlayState internal constructor(
         danmakuCtrl.addDanmaku(danmaku)
     }
 
+    /**
+     * 二改新增：把"自己发送的弹幕"本地即时上屏
+     *
+     * 参照 BiliPai addLocalDanmaku：给文本套『』书名号作为"自己发的"视觉标记，
+     * 显示时间设为当前播放位置 + 100ms 偏移（避免因"已过去"被跳过）
+     */
+    fun appendSentDanmaku(
+        text: String,
+        color: Int,
+        mode: Int,
+        fontSize: Int
+    ) {
+        if (released.get()) return
+        val marked = "『 $text 』"
+        val currentTime = timeProvider.getCurrentTimeMs()
+        val item = DanmakuItem(
+            id = SENT_DANMAKU_ID,
+            idStr = SENT_DANMAKU_ID.toString(),
+            progressMs = currentTime.toInt().coerceAtLeast(0),
+            mode = mode,
+            fontSize = fontSize,
+            color = color,
+            midHash = "",
+            content = marked,
+            createdAtEpochSecond = System.currentTimeMillis() / 1000L,
+            weight = Int.MAX_VALUE,
+            action = "",
+            pool = 0,
+            attr = 0,
+            likeCount = 0L,
+            animation = "",
+            extra = "",
+            colorfulType = 0,
+            type = 1,
+            oid = 0L,
+            dmFromType = 0
+        )
+        val danmaku = itemMapper.map(item, danmakuContext) ?: return
+        // 当前播放位置 + 100ms 显示，权重拉满避免被本地规则过滤
+        danmaku.time = currentTime + SENT_DANMAKU_LEAD_MS
+        danmaku.priority = SENT_DANMAKU_PRIORITY
+        danmakuCtrl.addDanmaku(danmaku)
+    }
+
     private fun syncSource(sourceKey: String?) {
         if (lastSourceKey == sourceKey) return
 
@@ -274,3 +318,7 @@ private data class DanmakuPlayState(
 
 private const val LIVE_DANMAKU_LEAD_MS = 1_200L
 private const val LIVE_DANMAKU_PRIORITY: Byte = 1
+// 二改新增：自己发送的弹幕本地显示用常量
+private const val SENT_DANMAKU_LEAD_MS = 100L
+private const val SENT_DANMAKU_PRIORITY: Byte = 2
+private const val SENT_DANMAKU_ID = -1L

@@ -41,6 +41,7 @@ dependencies {
 
     implementation(platform(libs.androidx.compose.bom))
     api(libs.androidx.compose.material.icons.core)
+    implementation(libs.androidx.compose.material.icons.extended) // 二改新增：弹幕发送面板用 TextFormat 图标
     implementation(libs.androidx.activity.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
