@@ -532,3 +532,73 @@
 4. `feature/video/build.gradle.kts` 新增 `icons-extended` 依赖，上游若也改需合并
 5. **弹幕拉取走 gRPC、发送走 HTTP web 端点**（两套协议/鉴权），勿混用
 
+---
+
+## 播放器控制栏图标化（feat/player-ctrl-icons，2026-12-09）
+
+参考 BiliPai 横屏控制栏截图，把本项目播放器底部控制栏从「纯文字均分按钮」改成「图标 + 紧凑胶囊」，解决画质/倍速占比过大的问题。
+
+### 新增文件
+
+| 文件 | 位置 | 说明 |
+|------|------|------|
+| `PlayerCtrlIcons.kt` | `feature/video/.../player/` | 播放器控制栏圆形图标集合，全部纯 Canvas 绘制（不依赖图标字体/资源）。`CircleIconButton`（半透明白底 alpha 0.16 圆形容器）、`PlayIcon`（右向三角）、`PauseIcon`（双竖条）、`FullscreenIcon`（四角朝外）、`ExitFullscreenIcon`（四角朝内）、`DanmakuToggleIcon`（A 字，关态加斜杠） |
+
+### 改动文件
+
+| 文件 | 位置 | 改动内容 |
+|------|------|----------|
+| `VideoPlayerPane.kt` | `feature/video/` | **顶栏弹幕开关**：「弹幕/弹幕关」文字按钮 → `DanmakuToggleIcon` 圆形图标（开态白色、关态半透明 + 斜杠）。**底部控制栏**：① 播放/暂停文字按钮 → `CircleIconButton` + Play/Pause 图标；② 全屏/还原文字按钮 → `CircleIconButton` + Fullscreen/ExitFullscreen 图标；③ 画质/倍速/音频 `CtrlBtn`（`weight(1f)` 均分占满）→ `CtrlPill` 紧凑胶囊（自适应内容宽、去 weight）；④ 时间「00:04 / 00:41」横排 → 竖排两行（当前位置白 + 总时长半透明），中间用 `Spacer(weight(1f))` 把图标按钮组推到右侧（对齐 BiliPai 布局） |
+
+### PlayerCtrlBar 参数变更
+
+```kotlin
+// 旧（文本驱动）
+playText: String, timeText: String, fullText: String
+// 新（状态驱动，播放/全屏由 UI 根据 isPlaying/isFull 决定画哪个图标）
+isPlaying: Boolean, positionText: String, durationText: String, isFull: Boolean
+```
+
+调用处：`positionText = formatDuration(barMs)`、`durationText = formatDuration(durationMs)`、`isPlaying = state.isPlaying`、`isFull = isFull`。
+
+### 清理
+
+- 删除 `CtrlBtn`（被 `CtrlPill` 取代）
+- 删除 `formatPlaybackTime(posMs, durMs)`（时间改竖排后无人调用，改用 `formatDuration` 分别格式化）
+
+### 上游合并注意
+
+1. `PlayerCtrlBar` 签名变更（playText/timeText/fullText → isPlaying/positionText/durationText/isFull），上游若也改播放器控制栏需仔细对比
+2. `VideoPlayerPane.kt` 底部 Row 结构重构（图标 + 竖排时间 + Spacer + 胶囊），上游若也改需合并
+3. `PlayerCtrlIcons.kt` 是本仓库独有，同步上游时属新增文件、无冲突
+
+### 待实测（克喵）
+
+- 横屏控制栏：播放/暂停、全屏/半屏图标是否清晰可点，画质/倍速胶囊是否紧凑不再占满
+- 顶栏弹幕开关图标：开/关态区分是否明显（关态半透明 + 斜杠）
+
+### 修复（首轮实测反馈，2026-12-09）
+
+克喵实测截图反馈：**弹幕开关图标没了、播放/全屏图标太小且错位到左上角**。
+
+根因（`PlayerCtrlIcons.kt`）：所有图标用**固定像素坐标**绘制（如 `moveTo(3f, 2f)`），而 Canvas 实际是 16dp 小区域——图标只占左上一小块，再被 `contentAlignment=Center` 居中，视觉上又小又偏；弹幕 A 字图标在顶栏 24dp IconButton 里更显小、被顶部渐变背景吃掉看不清。
+
+修复：
+1. **全部图标改相对坐标**——`Canvas` 内先取 `val w = size.width; val h = size.height`，所有点用 `w/h` 百分比表示，图标自动撑满给定区域、不再偏移
+2. **`CircleIconButton` 嵌套居中 Box**——`content` 包在 `size * 0.55f` 的居中 Box 里，图标明确居中在按钮中央（按钮默认 36→40dp）
+3. **`DanmakuToggleIcon` 加大**——Canvas 默认 18→22dp，顶栏调用处显式传 `Modifier.size(24.dp)`，与发送按钮一致
+
+### 二次修复（对齐 BiliPai 图标风格，2026-12-09）
+
+克喵反馈图标大小已 OK，但希望弹幕开关和全屏/缩放按钮**与 BiliPai 完全一致**。
+
+读了 BiliPai 源码确认它用的图标：
+- 播放/暂停：`Icons.Filled.PlayArrow` / `Icons.Filled.Pause`（`PortraitPlayerChrome.kt:191`）
+- 全屏/退出全屏：`Icons.Outlined.Fullscreen` / `Icons.Outlined.FullscreenExit`（`BottomControlBar.kt:12-13`）
+- 弹幕开关：PiliPlus 自定义图标字体 `dm_on (\uE803)` / `dm_off (\uE802)`，22dp（`NativeDanmakuToggleButton.kt`）
+
+`PlayerCtrlIcons.kt` 重做：
+- **播放/暂停/全屏/退出全屏** 全部从手绘 Canvas 改为 **Material Icons**（本项目 `feature/video` 已依赖 `icons-extended`，与 BiliPai 同款图标、同规格），删掉四角/三角/双竖条手绘逻辑
+- **弹幕开关**：BiliPai 的 dm_on/dm_off 是自定义图标字体（需 `.ttf` 资源，本仓库不引入），改为 **Canvas 复刻 PiliPlus 弹幕气泡字形**——圆角矩形气泡 + 右下角小指针 + 内部两条短竖线代表弹幕文字，关闭态加贯穿斜杠；尺寸对齐 24dp
+- `CircleIconButton` 去掉多余的嵌套居中 Box（图标自带正确尺寸，Material Icon 居中由容器 `contentAlignment` 处理）
+
