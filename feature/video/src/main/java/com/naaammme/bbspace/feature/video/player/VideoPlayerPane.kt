@@ -431,6 +431,7 @@ internal fun VideoPlayerPane(
         }
 
         // 二改新增：播放器内悬浮操作栏（评论/点赞/投币/收藏/分享）——仅全屏显示、横排在顶栏下方（参照 BiliPai）
+        // 二改修复：更多设置面板（VideoPlaybackSidebar）打开时隐藏操作栏，避免操作栏层级高于面板盖住内容
         val interactionDetail = interactionViewModel?.detail
         // 局部变量规避委托属性无法智能转换非空的问题
         val playerSrc = state.src
@@ -442,7 +443,7 @@ internal fun VideoPlayerPane(
         } else null
         val isUgc = playerBiz == com.naaammme.bbspace.core.model.PlayBiz.UGC
         val isPugv = playerBiz == com.naaammme.bbspace.core.model.PlayBiz.PUGV
-        if (isFull && showCtrl && interactionDetail != null) {
+        if (isFull && showCtrl && interactionDetail != null && !showPlaybackSheet) {
             var showCoinDialog by remember { mutableStateOf(false) }
             val context = LocalContext.current
             PlayerActionBar(
