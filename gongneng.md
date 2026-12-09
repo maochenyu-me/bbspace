@@ -670,3 +670,23 @@ isPlaying: Boolean, positionText: String, durationText: String, isFull: Boolean
 - 横屏全屏点收藏/分享：是否正常（收藏出右侧浮层、分享出提示）
 - 半屏：操作栏是否完全不显示
 
+## 竖屏全屏弹幕按钮移到底部（feat/player-action-bar，2026-12-09 第五轮）
+
+克喵要求：竖屏全屏时把弹幕发送 + 弹幕开关从顶栏移到**底部控制栏**（参照 BiliPai `PortraitBottomInputBar`——弹幕开关/发送在底部右侧集中排列）。
+
+### 改动文件
+
+| 文件 | 说明 |
+|------|------|
+| `VideoPlayerPane.kt` | ① `VideoPlayerOverlay` 签名加 `danmakuOn`/`onDanmakuToggle`/`onDanmakuSendClick`；② `PlayerCtrlBarHost`/`PlayerCtrlBar` 加 `showDanmakuControls`/`danmakuOn`/弹幕回调；③ 底部控制栏图标行 `showDanmakuControls`（= `isFull && isPortraitScreen`）时在时间右侧渲染弹幕开关 + 发送圆形图标；④ 顶栏 `!(isFull && isPortraitScreen)` 才显示弹幕发送/开关（竖屏全屏隐藏，横屏全屏/半屏保留） |
+
+### 参数传递链
+
+`VideoPlayerPane`（`danmakuOn` 来自 `danmakuConfig.enabled`）→ `VideoPlayerOverlay`（加 3 参数）→ `PlayerCtrlBarHost`（加 4 参数，`showDanmakuControls = isFull && isPortraitScreen`）→ `PlayerCtrlBar`（底部图标行条件渲染）
+
+### 逻辑说明
+
+- **竖屏全屏**：弹幕发送/开关移到底部控制栏（时间右侧、音频/画质/倍速左侧），顶栏不再显示
+- **横屏全屏/半屏**：弹幕发送/开关仍在顶栏（原位置不变）
+- 弹幕开关点击 `viewModel.toggleDanmaku()`，发送按钮点击 `viewModel.showDanmakuSendPanel()`，与顶栏原逻辑一致
+

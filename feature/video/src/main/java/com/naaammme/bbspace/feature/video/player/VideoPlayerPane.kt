@@ -304,7 +304,11 @@ internal fun VideoPlayerPane(
                 onToggleFull()
             },
             // 二改新增：竖屏全屏标识（决定是否隐藏截图/锁定按钮）
-            isPortraitScreen = isPortraitScreen
+            isPortraitScreen = isPortraitScreen,
+            // 二改新增：竖屏全屏底部弹幕控制（弹幕开关 + 发送按钮，参照 BiliPai 竖屏底部栏）
+            danmakuOn = danmakuOn,
+            onDanmakuToggle = { showCtrl = true; viewModel.toggleDanmaku() },
+            onDanmakuSendClick = { showCtrl = true; viewModel.showDanmakuSendPanel() }
         )
 
         if (showCtrl) {
@@ -370,22 +374,25 @@ internal fun VideoPlayerPane(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // 二改新增：弹幕发送按钮（弹幕开关左侧），图标沿用 BiliPai 方框+弹字+发送箭头
-                    IconButton(onClick = { showCtrl = true; viewModel.showDanmakuSendPanel() }) {
-                        DanmakuSendIcon(size = 24.dp, tint = Color.White)
-                    }
-                    // 二改：弹幕开关改为图标（BiliPai 同款 A 字，关闭时加斜杠）
-                    IconButton(
-                        onClick = {
-                            showCtrl = true
-                            viewModel.toggleDanmaku()
+                    // 二改：竖屏全屏时弹幕发送/开关移到底部控制栏，顶栏隐藏；横屏全屏和半屏仍显示在顶栏
+                    if (!(isFull && isPortraitScreen)) {
+                        // 弹幕发送按钮（弹幕开关左侧），图标沿用 BiliPai 方框+弹字+发送箭头
+                        IconButton(onClick = { showCtrl = true; viewModel.showDanmakuSendPanel() }) {
+                            DanmakuSendIcon(size = 24.dp, tint = Color.White)
                         }
-                    ) {
-                        DanmakuToggleIcon(
-                            isOn = danmakuOn,
-                            modifier = Modifier.size(24.dp),
-                            tint = if (danmakuOn) Color.White else Color.White.copy(alpha = 0.5f)
-                        )
+                        // 弹幕开关改为图标（BiliPai 同款 A 字，关闭时加斜杠）
+                        IconButton(
+                            onClick = {
+                                showCtrl = true
+                                viewModel.toggleDanmaku()
+                            }
+                        ) {
+                            DanmakuToggleIcon(
+                                isOn = danmakuOn,
+                                modifier = Modifier.size(24.dp),
+                                tint = if (danmakuOn) Color.White else Color.White.copy(alpha = 0.5f)
+                            )
+                        }
                     }
                     IconButton(
                         onClick = {
@@ -609,7 +616,11 @@ private fun VideoPlayerOverlay(
     onShowSp: () -> Unit,
     onToggleFull: () -> Unit,
     // 二改新增：竖屏全屏标识（决定是否隐藏截图/锁定按钮）
-    isPortraitScreen: Boolean = false
+    isPortraitScreen: Boolean = false,
+    // 二改新增：竖屏全屏底部弹幕控制（弹幕开关 + 发送按钮，参照 BiliPai 竖屏底部栏）
+    danmakuOn: Boolean = true,
+    onDanmakuToggle: () -> Unit = {},
+    onDanmakuSendClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val gestureState = remember { VideoGestureState() }
@@ -761,6 +772,11 @@ private fun VideoPlayerOverlay(
                 onShowQ = onShowQ,
                 onShowSp = onShowSp,
                 onToggleFull = onToggleFull,
+                // 二改新增：竖屏全屏底部弹幕控制
+                showDanmakuControls = isFull && isPortraitScreen,
+                danmakuOn = danmakuOn,
+                onDanmakuToggle = onDanmakuToggle,
+                onDanmakuSendClick = onDanmakuSendClick,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = 6.dp, vertical = 4.dp)
@@ -963,7 +979,12 @@ private fun PlayerCtrlBarHost(
     onShowQ: () -> Unit,
     onShowSp: () -> Unit,
     onToggleFull: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // 二改新增：竖屏全屏底部弹幕控制
+    showDanmakuControls: Boolean = false,
+    danmakuOn: Boolean = true,
+    onDanmakuToggle: () -> Unit = {},
+    onDanmakuSendClick: () -> Unit = {}
 ) {
     val progress by viewModel.playbackProgress.collectAsStateWithLifecycle()
     val durationMs = player?.duration
@@ -1007,6 +1028,11 @@ private fun PlayerCtrlBarHost(
             onDragMsChange(null)
         },
         trackMarkers = { sponsorBlockTrackMarkers(viewModel.sponsorBlockState, durationMs) },
+        // 二改新增：竖屏全屏底部弹幕控制
+        showDanmakuControls = showDanmakuControls,
+        danmakuOn = danmakuOn,
+        onDanmakuToggle = onDanmakuToggle,
+        onDanmakuSendClick = onDanmakuSendClick,
         modifier = modifier
     )
 }
@@ -1026,11 +1052,16 @@ private fun PlayerCtrlBar(
     sliderOn: Boolean,
     audioOn: Boolean,
     qualityOn: Boolean,
+    // 二改新增：竖屏全屏底部栏弹幕控制（弹幕开关 + 发送按钮，参照 BiliPai 竖屏底部栏）
+    showDanmakuControls: Boolean = false,
+    danmakuOn: Boolean = true,
     onTogglePlay: () -> Unit,
     onAudioClick: () -> Unit,
     onQualityClick: () -> Unit,
     onSpeedClick: () -> Unit,
     onFullClick: () -> Unit,
+    onDanmakuToggle: () -> Unit = {},
+    onDanmakuSendClick: () -> Unit = {},
     onSeekChange: (Float) -> Unit,
     onSeekDone: () -> Unit,
     trackMarkers: @Composable () -> Modifier,
@@ -1103,6 +1134,22 @@ private fun PlayerCtrlBar(
                         style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
                 Spacer(Modifier.weight(1f))
+                // 二改新增：竖屏全屏底部弹幕控制（弹幕开关 + 发送按钮，参照 BiliPai 竖屏底部栏）
+                if (showDanmakuControls) {
+                    // 弹幕开关图标
+                    CircleIconButton(onClick = onDanmakuToggle) {
+                        DanmakuToggleIcon(
+                            isOn = danmakuOn,
+                            modifier = Modifier.size(24.dp),
+                            tint = if (danmakuOn) Color.White else Color.White.copy(alpha = 0.5f)
+                        )
+                    }
+                    // 弹幕发送图标
+                    CircleIconButton(onClick = onDanmakuSendClick) {
+                        DanmakuSendIcon(size = 24.dp, tint = Color.White)
+                    }
+                    Spacer(Modifier.width(4.dp))
+                }
                 // 音频胶囊（紧凑，不用 weight）
                 if (audioOn) {
                     CtrlPill(text = audioText, onClick = onAudioClick)
