@@ -127,6 +127,8 @@ internal fun VideoPlayerPane(
     // 二改新增：收集中部滑动切换全屏开关与方向反转
     val centerSwipeFullscreenEnabled by viewModel.centerSwipeFullscreenEnabled.collectAsStateWithLifecycle()
     val fullscreenSwipeReverse by viewModel.fullscreenSwipeReverse.collectAsStateWithLifecycle()
+    // 二改新增：竖屏全屏弹幕开关/发送按钮放底部（默认 false=在顶栏，开启后移到底部控制栏）
+    val danmakuButtonsAtBottom by viewModel.danmakuButtonsAtBottom.collectAsStateWithLifecycle()
     // 二改新增：弹幕发送面板状态
     val danmakuSendVisible by viewModel.danmakuSendVisible.collectAsStateWithLifecycle()
     val isSendingDanmaku by viewModel.isSendingDanmaku.collectAsStateWithLifecycle()
@@ -308,7 +310,9 @@ internal fun VideoPlayerPane(
             // 二改新增：竖屏全屏底部弹幕控制（弹幕开关 + 发送按钮，参照 BiliPai 竖屏底部栏）
             danmakuOn = danmakuOn,
             onDanmakuToggle = { showCtrl = true; viewModel.toggleDanmaku() },
-            onDanmakuSendClick = { showCtrl = true; viewModel.showDanmakuSendPanel() }
+            onDanmakuSendClick = { showCtrl = true; viewModel.showDanmakuSendPanel() },
+            // 二改新增：弹幕开关/发送按钮在竖屏全屏时放底部（偏好开关控制）
+            danmakuButtonsAtBottom = danmakuButtonsAtBottom
         )
 
         if (showCtrl) {
@@ -374,8 +378,9 @@ internal fun VideoPlayerPane(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // 二改：竖屏全屏时弹幕发送/开关移到底部控制栏，顶栏隐藏；横屏全屏和半屏仍显示在顶栏
-                    if (!(isFull && isPortraitScreen)) {
+                    // 二改：竖屏全屏 + 弹幕按钮在底部开关开启时，顶栏隐藏弹幕发送/开关（避免底部被挤占倍速/全屏）
+                    // 默认（开关关闭）仍在顶栏显示，保持原布局
+                    if (!(isFull && isPortraitScreen && danmakuButtonsAtBottom)) {
                         // 弹幕发送按钮（弹幕开关左侧），图标沿用 BiliPai 方框+弹字+发送箭头
                         IconButton(onClick = { showCtrl = true; viewModel.showDanmakuSendPanel() }) {
                             DanmakuSendIcon(size = 24.dp, tint = Color.White)
@@ -620,7 +625,9 @@ private fun VideoPlayerOverlay(
     // 二改新增：竖屏全屏底部弹幕控制（弹幕开关 + 发送按钮，参照 BiliPai 竖屏底部栏）
     danmakuOn: Boolean = true,
     onDanmakuToggle: () -> Unit = {},
-    onDanmakuSendClick: () -> Unit = {}
+    onDanmakuSendClick: () -> Unit = {},
+    // 二改新增：弹幕开关/发送按钮在竖屏全屏时放底部（偏好开关控制，默认 false=顶栏）
+    danmakuButtonsAtBottom: Boolean = false
 ) {
     val context = LocalContext.current
     val gestureState = remember { VideoGestureState() }
@@ -773,7 +780,7 @@ private fun VideoPlayerOverlay(
                 onShowSp = onShowSp,
                 onToggleFull = onToggleFull,
                 // 二改新增：竖屏全屏底部弹幕控制
-                showDanmakuControls = isFull && isPortraitScreen,
+                showDanmakuControls = isFull && isPortraitScreen && danmakuButtonsAtBottom,
                 danmakuOn = danmakuOn,
                 onDanmakuToggle = onDanmakuToggle,
                 onDanmakuSendClick = onDanmakuSendClick,

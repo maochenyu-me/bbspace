@@ -690,3 +690,32 @@ isPlaying: Boolean, positionText: String, durationText: String, isFull: Boolean
 - **横屏全屏/半屏**：弹幕发送/开关仍在顶栏（原位置不变）
 - 弹幕开关点击 `viewModel.toggleDanmaku()`，发送按钮点击 `viewModel.showDanmakuSendPanel()`，与顶栏原逻辑一致
 
+### 六轮修正：弹幕按钮位置改为偏好开关（2026-12-09）
+
+克喵反馈：竖屏全屏无条件把弹幕按钮移到底部后，**倍速和全屏按钮被挤出屏幕**（窄屏宽度不够，底部栏塞不下）。要求改为：
+- **默认放顶栏**（原布局，不动）
+- 设置的**音视频**里加开关，开启后才移到底部
+- 参考 BiliPai 可滑动切换控制层保留全部按钮（本项目简化为偏好开关取舍）
+
+### 新增偏好开关
+
+| 文件 | 说明 |
+|------|------|
+| `AppPrefs.kt`（`PlaybackPrefs`） | 加 `danmakuButtonsAtBottom`（`store.boolean("danmaku_buttons_at_bottom", false)`，默认 false=顶栏） |
+| `VideoViewModel.kt` | 加 `danmakuButtonsAtBottom: StateFlow<Boolean>`（`playbackPrefs.danmakuButtonsAtBottom.stateIn`） |
+| `VideoPlayerPane.kt` | ① 收集 `danmakuButtonsAtBottom`；② 传给 `VideoPlayerOverlay`；③ 顶栏显示条件改 `!(isFull && isPortraitScreen && danmakuButtonsAtBottom)`（仅竖屏全屏+开关开启才隐藏顶栏按钮）；④ `VideoPlayerOverlay` 签名加 `danmakuButtonsAtBottom`；⑤ 底部栏 `showDanmakuControls = isFull && isPortraitScreen && danmakuButtonsAtBottom` |
+| `AudioVideoSettingsScreen.kt` | 手势区块后加 `SettingSwitch`「竖屏全屏弹幕按钮放底部」，绑定 `prefs.danmakuButtonsAtBottom` |
+
+### 行为逻辑
+
+- **默认（开关关闭）**：弹幕发送/开关在**顶栏**（横竖屏全屏、半屏都保持原布局，底部栏不塞弹幕按钮，倍速/全屏不被挤占）
+- **开启开关后**：仅**竖屏全屏**把弹幕发送/开关移到**底部控制栏**，顶栏隐藏（避免重复）
+- 横屏全屏/半屏：无论开关如何，弹幕按钮始终在顶栏
+- 设置路径：音视频设置 → 手势区块 →「竖屏全屏弹幕按钮放底部」
+
+### 待实测（克喵第七轮）
+
+- 默认（开关关闭）：竖屏全屏弹幕按钮是否在顶栏、底部栏倍速/全屏是否正常显示（不被挤占）
+- 开启开关后：竖屏全屏弹幕按钮是否移到底部、顶栏是否隐藏
+- 设置页音视频 → 手势：是否有「竖屏全屏弹幕按钮放底部」开关且能切换生效
+

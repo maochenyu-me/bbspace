@@ -364,6 +364,8 @@ class PlaybackPrefs @Inject constructor(
     val centerSwipeFullscreenEnabled = store.boolean("center_swipe_fullscreen_enabled", false)
     // 二改新增：全屏滑动手势方向反转（默认非全屏上滑进全屏/全屏下滑退出，开启后反过来）
     val fullscreenSwipeReverse = store.boolean("fullscreen_swipe_reverse", false)
+    // 二改新增：竖屏全屏弹幕开关/发送按钮放底部（默认 false=在顶栏，开启后移到底部控制栏）
+    val danmakuButtonsAtBottom = store.boolean("danmaku_buttons_at_bottom", false)
     val videoCdnMode = store.enum("video_cdn_mode", VideoCdnMode.Backup2)
     val videoPlaybackMode = store.enum("video_playback_mode", VideoPlaybackMode.PauseAtEnd)
     val sponsorBlockMode = store.enum("sponsor_block_mode", SponsorBlockMode.Off)
