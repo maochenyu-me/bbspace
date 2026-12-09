@@ -739,3 +739,30 @@ isPlaying: Boolean, positionText: String, durationText: String, isFull: Boolean
 - 竖屏全屏 + 开关关闭（默认）：弹幕按钮是否在顶栏、底部无独立弹幕行
 - 横屏全屏/半屏：弹幕按钮是否仍在顶栏、底部无独立弹幕行
 
+### 九轮修正：控制栏改用 BiliPai 滚动布局（2026-12-09）
+
+克喵反馈：独立分层方案效果不好，要求参考 BiliPai 实际做法——**中间功能按钮组可水平滚动，播放/时间固定左，全屏固定右**（截图 `ab7ce660`/`d3934771`）。
+
+**BiliPai 方案**：底部控制行分三段——
+1. 左固定：播放/暂停按钮 + 时间显示（`00:13 / 00:32`）
+2. 中间可滚动：弹幕开关/发送/CC/画质/倍速等按钮，`horizontalScroll` 包裹
+3. 右固定：全屏/半屏按钮
+
+窄屏时中间按钮放不下可左右滑动查看，全屏**永远不会被挤出屏幕**。
+
+**修复**：`PlayerCtrlBar`（`VideoPlayerPane.kt`）删除独立的弹幕分层行，控制行改为三段式：
+- `CircleIconButton`（播放/暂停）+ `Column`（时间竖排）——左固定
+- 新增内层 `Row`（`weight(1f)` + `horizontalScroll(rememberScrollState())`）——中间可滚动区，放弹幕开关/发送（`showDanmakuControls` 时）+ 音频/画质/倍速胶囊
+- `CircleIconButton`（全屏/半屏）——右固定
+
+| 文件 | 说明 |
+|------|------|
+| `VideoPlayerPane.kt` | `PlayerCtrlBar`：① 删除独立弹幕分层 `Row`；② 控制行改三段式——左固定播放+时间、中间 `weight(1f)` + `horizontalScroll` 可滚动区（含弹幕/音频/画质/倍速）、右固定全屏；③ 新增 `horizontalScroll`/`rememberScrollState` import |
+
+### 待实测（克喵第九轮）
+
+- 竖屏全屏 + 开关开启：底部控制行是否呈三段式——左播放+时间、中间（弹幕开关+发送+音频+画质+倍速）可滑动、右全屏固定
+- 竖屏全屏窄屏放不下：中间按钮组能否水平滑动查看全部、全屏按钮是否始终可见不被挤出
+- 横屏全屏/半屏：横屏宽度充足时中间按钮是否全显（无需滑动）、全屏/播放是否仍两端固定
+- 半屏：底部栏是否无弹幕按钮（`showDanmakuControls=false`）、布局正常
+

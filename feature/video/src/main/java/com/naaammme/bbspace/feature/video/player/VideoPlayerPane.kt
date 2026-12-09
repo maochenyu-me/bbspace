@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberScrollState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -1118,33 +1120,6 @@ private fun PlayerCtrlBar(
                     .fillMaxWidth()
             )
 
-            // 二改：参照 BiliPai 横屏控制栏——播放/全屏用圆形图标，画质/倍速改紧凑胶囊
-            // 二改六轮修正：弹幕开关/发送改为独立一行（进度条与控制行之间、靠右），不再和控制按钮挤同一行
-            //   避免窄屏下倍速/全屏被挤出屏幕（参照 BiliPai PortraitBottomInputBar 独立成层的做法）
-            if (showDanmakuControls) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Spacer(Modifier.weight(1f))
-                    // 弹幕开关图标
-                    CircleIconButton(onClick = onDanmakuToggle) {
-                        DanmakuToggleIcon(
-                            isOn = danmakuOn,
-                            modifier = Modifier.size(24.dp),
-                            tint = if (danmakuOn) Color.White else Color.White.copy(alpha = 0.5f)
-                        )
-                    }
-                    // 弹幕发送图标
-                    CircleIconButton(onClick = onDanmakuSendClick) {
-                        DanmakuSendIcon(size = 24.dp, tint = Color.White)
-                    }
-                }
-            }
-
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1152,7 +1127,7 @@ private fun PlayerCtrlBar(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 播放/暂停圆形图标
+                // 二改：左固定区——播放/暂停 + 时间竖排（参照 BiliPai 始终固定最左，不随中间滚动）
                 CircleIconButton(onClick = onTogglePlay) {
                     if (isPlaying) PauseIcon() else PlayIcon()
                 }
@@ -1166,17 +1141,38 @@ private fun PlayerCtrlBar(
                     Text(text = durationText, color = Color.White.copy(alpha = 0.6f),
                         style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
-                Spacer(Modifier.weight(1f))
-                // 音频胶囊（紧凑，不用 weight）
-                if (audioOn) {
-                    CtrlPill(text = audioText, onClick = onAudioClick)
+                // 二改：中间可滚动功能区——弹幕开关/发送 + 音频/画质/倍速
+                //   参照 BiliPai：窄屏放不下时中间按钮组可水平滚动，滑动即可看到全部按钮
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // 弹幕开关/发送（仅竖屏全屏 + 偏好开启时展示）
+                    if (showDanmakuControls) {
+                        CircleIconButton(onClick = onDanmakuToggle) {
+                            DanmakuToggleIcon(
+                                isOn = danmakuOn,
+                                modifier = Modifier.size(24.dp),
+                                tint = if (danmakuOn) Color.White else Color.White.copy(alpha = 0.5f)
+                            )
+                        }
+                        CircleIconButton(onClick = onDanmakuSendClick) {
+                            DanmakuSendIcon(size = 24.dp, tint = Color.White)
+                        }
+                    }
+                    // 音频胶囊
+                    if (audioOn) {
+                        CtrlPill(text = audioText, onClick = onAudioClick)
+                    }
+                    // 画质胶囊
+                    CtrlPill(text = qualityText, onClick = onQualityClick)
+                    // 倍速胶囊
+                    CtrlPill(text = speedText, onClick = onSpeedClick)
                 }
-                // 画质胶囊（紧凑）
-                CtrlPill(text = qualityText, onClick = onQualityClick)
-                // 倍速胶囊（紧凑）
-                CtrlPill(text = speedText, onClick = onSpeedClick)
-                Spacer(Modifier.width(4.dp))
-                // 全屏/半屏圆形图标
+                // 二改：右固定区——全屏/半屏（参照 BiliPai 始终固定最右，不被中间滚动挤出）
                 CircleIconButton(onClick = onFullClick) {
                     if (isFull) ExitFullscreenIcon() else FullscreenIcon()
                 }
