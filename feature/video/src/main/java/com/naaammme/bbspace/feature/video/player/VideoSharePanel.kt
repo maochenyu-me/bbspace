@@ -1,6 +1,7 @@
 package com.naaammme.bbspace.feature.video.player
 
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,8 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.naaammme.bbspace.core.common.VideoShareUtils
+import com.naaammme.bbspace.feature.video.R
 
 /**
  * 二改新增：播放器分享面板（参照 BiliPai VideoShareSheet 的目标横排形态）
@@ -104,7 +107,9 @@ internal fun VideoSharePanel(
                         } else {
                             onDismiss()
                         }
-                    }
+                    },
+                    // 二改新增：微信品牌图标（res/drawable 彩色图，占满整圆）
+                    brandIconRes = R.drawable.ic_wechat
                 )
                 ShareTargetItem(
                     label = "QQ",
@@ -119,7 +124,9 @@ internal fun VideoSharePanel(
                         } else {
                             onDismiss()
                         }
-                    }
+                    },
+                    // 二改新增：QQ 品牌图标（res/drawable 彩色图，占满整圆）
+                    brandIconRes = R.drawable.ic_qq
                 )
                 ShareTargetItem(
                     label = "更多",
@@ -138,7 +145,9 @@ internal fun VideoSharePanel(
 private fun ShareTargetItem(
     label: String,
     icon: ImageVector,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    // 二改新增：品牌图标资源（微信/QQ 彩色图，占满整圆）；非空时忽略 icon 走品牌图渲染
+    brandIconRes: Int? = null
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -152,12 +161,21 @@ private fun ShareTargetItem(
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.size(26.dp)
-            )
+            if (brandIconRes != null) {
+                // 品牌图自带圆形底色，占满整圆，不再叠 secondaryContainer 底
+                Image(
+                    painter = painterResource(brandIconRes),
+                    contentDescription = label,
+                    modifier = Modifier.size(52.dp)
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
         }
         Text(
             text = label,

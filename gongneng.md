@@ -794,7 +794,9 @@ https://www.bilibili.com/video/{bvid}
 | 文件 | 说明 |
 |------|------|
 | `core/common/.../VideoShareUtils.kt` | 分享工具：`cleanVideoUrl(bvid)`/`cleanUrl(url)`/`buildShareText(title,url)`/`copyLink(context,label,url)`/`shareToTarget(context,packageName,title,text)`/`shareToSystem(context,title,text,chooserTitle)`；常量 `WECHAT_PACKAGE`/`QQ_PACKAGE`；跟踪参数过滤 |
-| `feature/video/.../player/VideoSharePanel.kt` | `VideoSharePayload`（title/bvid/coverUrl/upName/playCountText）+ `VideoSharePanel`（底部弹窗，横排 4 个圆形图标按钮：复制链接/微信/QQ/更多）；`shareText` 计算属性 |
+| `feature/video/.../player/VideoSharePanel.kt` | `VideoSharePayload`（title/bvid/coverUrl/upName/playCountText）+ `VideoSharePanel`（底部弹窗，横排 4 个圆形图标按钮：复制链接/微信/QQ/更多）；`shareText` 计算属性；`ShareTargetItem` 加 `brandIconRes` 支持品牌彩色图占满整圆 |
+| `feature/video/src/main/res/drawable/ic_wechat.xml` | 微信品牌图标（绿色圆底+双气泡+眼睛，图标库无此字形，自建 vector） |
+| `feature/video/src/main/res/drawable/ic_qq.xml` | QQ 品牌图标（蓝色圆底+企鹅，图标库无此字形，自建 vector） |
 
 ### 改动文件
 
@@ -808,6 +810,6 @@ https://www.bilibili.com/video/{bvid}
 ### 关键设计
 
 - **分享数据源**：`playback.value.ids.bvid`（`ResolvedVideoIds` 已有 bvid 字段）+ `playback.value.detail`（标题/封面/UP主/播放数）
-- **图标**：复制链接 `Icons.Outlined.Link`；微信/QQ `Icons.Filled.Share`（Material Icons 无微信/QQ 专属图标，用通用分享图标 + label 区分）；更多 `Icons.Outlined.MoreHoriz`
+- **图标**：复制链接 `Icons.Outlined.Link`；更多 `Icons.Outlined.MoreHoriz`；微信/QQ 用**品牌彩色图标**（`feature/video/src/main/res/drawable/ic_wechat.xml` / `ic_qq.xml`，Material Icons 无此品牌字形，按约定自建 vector 复刻官方 logo，占满整圆渲染）
 - **不依赖 `fullOn`**：详情页半屏时的分享 chip 和播放器全屏时的分享按钮共用同一面板，`sharePanelOn` 状态全局控制
 - **未安装目标应用回退**：`shareToTarget` 返回 false 时自动降级到系统分享面板（提示"未安装微信/QQ"后仍可分享）

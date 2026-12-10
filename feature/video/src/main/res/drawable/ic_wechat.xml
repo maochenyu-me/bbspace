@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 二改新增：微信品牌图标（图标库无此字形，复刻自微信官方 logo） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="36"
+    android:viewportHeight="36">
+    <!-- 微信绿色背景（大圆代表主聊天气泡） -->
+    <path
+        android:fillColor="#09BB07"
+        android:pathData="M18,0a18,18 0,1 1,-0.01 0Z"/>
+    <!-- 白色主气泡 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M14.5,7.5 C9.25,7.5 5,10.88 5,15.04 C5,17.46 6.44,19.62 8.66,21.02
+            L7.76,23.86 L10.92,22.35 C11.98,22.67 13.2,22.85 14.5,22.85 C19.75,22.85 24,19.47 24,15.31
+            C24,11.15 19.75,7.5 14.5,7.5 Z"/>
+    <!-- 大气泡眼睛（左眼） -->
+    <path
+        android:fillColor="#09BB07"
+        android:pathData="M12.2,13.2 A1.2,1.2 0,1 0,12.2,15.6 A1.2,1.2 0,1 0,12.2,13.2 Z"/>
+    <!-- 大气泡眼睛（右眼） -->
+    <path
+        android:fillColor="#09BB07"
+        android:pathData="M16.8,13.2 A1.2,1.2 0,1 0,16.8,15.6 A1.2,1.2 0,1 0,16.8,13.2 Z"/>
+    <!-- 白色小气泡（右下） -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M25.5,14.5 C21.8,14.5 18.8,16.98 18.8,20.05 C18.8,21.9 20.02,23.58 21.92,24.68
+            L21.23,26.5 L23.5,25.4 C24.15,25.55 24.85,25.62 25.5,25.62 C29.2,25.62 32.2,23.14 32.2,20.08
+            C32.2,17.02 29.2,14.5 25.5,14.5 Z"/>
+    <!-- 小气泡眼睛（左眼） -->
+    <path
+        android:fillColor="#09BB07"
+        android:pathData="M23.8,18.6 A0.9,0.9 0,1 0,23.8,20.4 A0.9,0.9 0,1 0,23.8,18.6 Z"/>
+    <!-- 小气泡眼睛（右眼） -->
+    <path
+        android:fillColor="#09BB07"
+        android:pathData="M27.2,18.6 A0.9,0.9 0,1 0,27.2,20.4 A0.9,0.9 0,1 0,27.2,18.6 Z"/>
+</vector>
