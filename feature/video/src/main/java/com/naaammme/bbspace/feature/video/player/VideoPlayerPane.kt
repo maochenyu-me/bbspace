@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
@@ -479,9 +479,10 @@ internal fun VideoPlayerPane(
                         .padding(end = 12.dp)
                 } else {
                     // 横屏全屏：顶栏下方横排
+                    // 二改修复：去掉 statusBarsPadding——分享面板弹出时状态栏 insets 变化会跟着推下操作栏，
+                    //   全屏时系统栏已隐藏，位置靠固定 padding(top=44) 即可，不再响应 insets 变化
                     Modifier
                         .align(Alignment.TopEnd)
-                        .statusBarsPadding()
                         .padding(top = 44.dp, end = 12.dp)
                 },
                 vertical = isPortraitScreen
