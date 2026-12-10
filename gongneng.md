@@ -766,3 +766,48 @@ isPlaying: Boolean, positionText: String, durationText: String, isFull: Boolean
 - 横屏全屏/半屏：横屏宽度充足时中间按钮是否全显（无需滑动）、全屏/播放是否仍两端固定
 - 半屏：底部栏是否无弹幕按钮（`showDanmakuControls=false`）、布局正常
 
+
+---
+
+## 分享功能（feat/video-share，2026-12-10）
+
+参考 BiliPai `feature/video/share/VideoShareSheet.kt` 的目标横排形态，实现视频分享。
+
+### 功能范围
+
+- **复制链接**：复制干净的视频链接到剪贴板（无跟踪参数）
+- **微信**：定向分享到微信（未安装时降级到系统分享面板）
+- **QQ**：定向分享到 QQ（未安装时降级到系统分享面板）
+- **更多**：系统分享面板（`ACTION_SEND` chooser）
+
+**注**：B 站好友 / 分享到动态 / 分享卡片图放后续阶段（需动态转发接口/私信模块/图片渲染）。
+
+### 分享文本格式
+
+```
+【视频标题】
+https://www.bilibili.com/video/{bvid}
+```
+
+### 新增文件
+
+| 文件 | 说明 |
+|------|------|
+| `core/common/.../VideoShareUtils.kt` | 分享工具：`cleanVideoUrl(bvid)`/`cleanUrl(url)`/`buildShareText(title,url)`/`copyLink(context,label,url)`/`shareToTarget(context,packageName,title,text)`/`shareToSystem(context,title,text,chooserTitle)`；常量 `WECHAT_PACKAGE`/`QQ_PACKAGE`；跟踪参数过滤 |
+| `feature/video/.../player/VideoSharePanel.kt` | `VideoSharePayload`（title/bvid/coverUrl/upName/playCountText）+ `VideoSharePanel`（底部弹窗，横排 4 个圆形图标按钮：复制链接/微信/QQ/更多）；`shareText` 计算属性 |
+
+### 改动文件
+
+| 文件 | 说明 |
+|------|------|
+| `feature/video/.../interaction/VideoActions.kt` | 加 `onShareClick: () -> Unit = {}` 参数；分享 chip 接回调 |
+| `feature/video/.../detail/VideoDetailPage.kt` | 加 `onShareClick: () -> Unit = {}` 参数；透传给 `VideoActions` |
+| `feature/video/.../player/VideoPlayerPane.kt` | 加 `onOpenSharePanel: () -> Unit = {}` 参数；替换原来的占位 Toast |
+| `feature/video/VideoScreen.kt` | ① 新增 `sharePanelOn` 状态 + `sharePayload` 派生（从 `ids.bvid` + `detail` 构造） + `openSharePanel` lambda；② `VideoPlayerPane` 传 `onOpenSharePanel`；③ `VideoDetailPage` 传 `onShareClick`；④ 挂 `VideoSharePanel`（不依赖 `fullOn`，详情页 chip 与播放器按钮共用） |
+
+### 关键设计
+
+- **分享数据源**：`playback.value.ids.bvid`（`ResolvedVideoIds` 已有 bvid 字段）+ `playback.value.detail`（标题/封面/UP主/播放数）
+- **图标**：复制链接 `Icons.Outlined.Link`；微信/QQ `Icons.Filled.Share`（Material Icons 无微信/QQ 专属图标，用通用分享图标 + label 区分）；更多 `Icons.Outlined.MoreHoriz`
+- **不依赖 `fullOn`**：详情页半屏时的分享 chip 和播放器全屏时的分享按钮共用同一面板，`sharePanelOn` 状态全局控制
+- **未安装目标应用回退**：`shareToTarget` 返回 false 时自动降级到系统分享面板（提示"未安装微信/QQ"后仍可分享）

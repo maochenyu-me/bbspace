@@ -113,6 +113,8 @@ internal fun VideoPlayerPane(
     interactionViewModel: com.naaammme.bbspace.feature.video.interaction.VideoInteractionViewModel? = null,
     onOpenComments: () -> Unit = {},
     onOpenFavoritePanel: () -> Unit = {},
+    // 二改新增：分享面板回调（由 VideoScreen 挂面板）
+    onOpenSharePanel: () -> Unit = {},
     // 二改新增：竖屏全屏标识（决定顶栏/操作栏/锁定截图按钮的布局差异）
     isPortraitScreen: Boolean = false
 ) {
@@ -468,10 +470,8 @@ internal fun VideoPlayerPane(
                         onOpenFavoritePanel()
                     }
                 },
-                // 分享：开发中提示
-                onShareClick = {
-                    Toast.makeText(context, "分享功能开发中", Toast.LENGTH_SHORT).show()
-                },
+                // 分享：由 VideoScreen 打开分享面板（复用同一 payload 数据流）
+                onShareClick = onOpenSharePanel,
                 modifier = if (isPortraitScreen) {
                     // 竖屏全屏：右侧竖排，垂直居中
                     Modifier

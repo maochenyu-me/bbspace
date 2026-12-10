@@ -93,7 +93,9 @@ internal fun VideoDetailPage(
     onSwitchEpisode: (VideoTarget) -> Unit,
     onSwitchPage: (Long) -> Unit,
     onSeekTo: (Long) -> Unit,
-    interactionViewModel: VideoInteractionViewModel
+    interactionViewModel: VideoInteractionViewModel,
+    // 二改新增：分享回调（详情页分享 chip 打开分享面板）
+    onShareClick: () -> Unit = {}
 ) {
     val pageState by remember(playback) {
         derivedStateOf(structuralEqualityPolicy()) {
@@ -118,7 +120,7 @@ internal fun VideoDetailPage(
     } else null
     SideEffect { interactionViewModel.bindDetail(detail) }
     val actions: @Composable () -> Unit = {
-        key(detail) { VideoActions(interactionViewModel, biz, interactionTarget, onDownloadClick) }
+        key(detail) { VideoActions(interactionViewModel, biz, interactionTarget, onDownloadClick, onShareClick) }
     }
     val appContext = LocalContext.current.applicationContext
     LaunchedEffect(interactionViewModel, appContext) {

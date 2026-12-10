@@ -54,6 +54,8 @@ import com.naaammme.bbspace.feature.video.interaction.VideoInteractionViewModel
 import com.naaammme.bbspace.feature.video.player.PlayerCommentSidebar
 import com.naaammme.bbspace.feature.video.player.PlayerFavoriteSidebar
 import com.naaammme.bbspace.feature.video.player.VideoPlayerPane
+import com.naaammme.bbspace.feature.video.player.VideoSharePanel
+import com.naaammme.bbspace.feature.video.player.VideoSharePayload
 import java.util.Locale
 
 @Suppress("UnsafeOptInUsageError")
@@ -73,6 +75,8 @@ fun VideoScreen(
     // 二改新增：播放器内操作栏 -> 评论/收藏面板状态
     var playerCommentsOn by rememberSaveable { mutableStateOf(false) }
     var playerFavoriteOn by rememberSaveable { mutableStateOf(false) }
+    // 二改新增：分享面板状态（详情页分享 chip + 播放器分享按钮共用）
+    var sharePanelOn by rememberSaveable { mutableStateOf(false) }
     val act = LocalActivity.current
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
     val isExpandedWidth = windowSizeClass.isWidthAtLeastBreakpoint(840)
@@ -115,6 +119,22 @@ fun VideoScreen(
         val src = playback.value.src
         if (aid != null && src != null) CommentSubjectTool.video(aid, src) else null
     }
+
+    // 二改新增：分享 payload 派生（详情页分享 chip + 播放器分享按钮共用同一数据）
+    val sharePayload = remember(playback.value.ids.bvid, playback.value.detail) {
+        val bvid = playback.value.ids.bvid
+        val detail = playback.value.detail
+        if (!bvid.isNullOrBlank() && detail != null) {
+            VideoSharePayload(
+                title = detail.title,
+                bvid = bvid,
+                coverUrl = detail.cover.orEmpty(),
+                upName = detail.owner?.name.orEmpty(),
+                playCountText = detail.stat?.view.orEmpty()
+            )
+        } else null
+    }
+    val openSharePanel = { if (sharePayload != null) sharePanelOn = true }
 
     // 二改新增：全屏时操作反馈 toast（横屏详情页不挂载，toast 由 VideoScreen 收集；fullOn 作为 key，进出全屏切换收集者）
     val playerToastContext = LocalContext.current.applicationContext
@@ -233,6 +253,8 @@ fun VideoScreen(
                 interactionViewModel = interactionViewModel,
                 onOpenComments = { playerCommentsOn = true },
                 onOpenFavoritePanel = { playerFavoriteOn = true },
+                // 二改新增：播放器分享按钮 -> 打开分享面板
+                onOpenSharePanel = openSharePanel,
                 // 二改新增：竖屏全屏标识（决定顶栏/操作栏/锁定截图按钮布局差异）
                 isPortraitScreen = isPortraitScreen && fullOn
             )
@@ -283,6 +305,14 @@ fun VideoScreen(
                 }
             }
 
+            // 二改新增：分享面板（不依赖 fullOn——详情页分享 chip 与播放器分享按钮共用，底部弹窗）
+            if (sharePanelOn && sharePayload != null) {
+                VideoSharePanel(
+                    payload = sharePayload,
+                    onDismiss = { sharePanelOn = false }
+                )
+            }
+
             if (hostExpanded && !fullOn) {
                 VideoDetailPage(
                     modifier = if (expandedLayout) {
@@ -303,7 +333,8 @@ fun VideoScreen(
                     onSwitchEpisode = viewModel::switchEpisode,
                     onSwitchPage = viewModel::switchPage,
                     onSeekTo = viewModel::seekTo,
-                    interactionViewModel = interactionViewModel
+                    interactionViewModel = interactionViewModel,
+                    onShareClick = openSharePanel
                 )
             }
         }

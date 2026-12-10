@@ -40,7 +40,9 @@ internal fun VideoActions(
     viewModel: VideoInteractionViewModel,
     biz: PlayBiz,
     target: VideoInteractionTarget?,
-    onDownloadClick: () -> Unit
+    onDownloadClick: () -> Unit,
+    // 二改新增：分享回调（详情页分享 chip 打开分享面板）
+    onShareClick: () -> Unit = {}
 ) {
     val state = viewModel.detail ?: return
     val stat = state.stat
@@ -109,7 +111,8 @@ internal fun VideoActions(
         ActionChip(
             label = "分享",
             value = stat?.share,
-            icon = if (useInteractionIcon) AppIcons.Share else null
+            icon = if (useInteractionIcon) AppIcons.Share else null,
+            onClick = onShareClick
         )
         ActionChip(
             label = "下载",
