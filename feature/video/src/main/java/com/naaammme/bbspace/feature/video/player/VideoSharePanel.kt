@@ -162,11 +162,11 @@ private fun ShareTargetItem(
             contentAlignment = Alignment.Center
         ) {
             if (brandIconRes != null) {
-                // 品牌图自带圆形底色，占满整圆，不再叠 secondaryContainer 底
+                // 品牌彩色图标（多色带透明背景，居中留边显示，保持 secondaryContainer 圆底）
                 Image(
                     painter = painterResource(brandIconRes),
                     contentDescription = label,
-                    modifier = Modifier.size(52.dp)
+                    modifier = Modifier.size(32.dp)
                 )
             } else {
                 Icon(
