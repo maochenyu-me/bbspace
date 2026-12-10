@@ -22,7 +22,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import com.naaammme.bbspace.feature.video.player.EnergyRidgeSample
+import com.naaammme.bbspace.feature.video.player.buildDanmakuDensityCounts
+import com.naaammme.bbspace.feature.video.player.normalizeDensityCounts
+import com.naaammme.bbspace.feature.video.player.buildEnergyRidgeSamples
 
 @HiltViewModel
 class VideoViewModel @Inject constructor(
@@ -67,6 +72,14 @@ class VideoViewModel @Inject constructor(
     val danmakuButtonsAtBottom: StateFlow<Boolean> =
         playbackPrefs.danmakuButtonsAtBottom.stateIn(viewModelScope)
 
+    // 二改新增：高能进度条开关（弹幕密度山脊）
+    val energyProgressBarEnabled: StateFlow<Boolean> =
+        playbackPrefs.energyProgressBar.stateIn(viewModelScope)
+
+    // 二改新增：高能进度条采样点列表（开关开启时加载，视频切换时重新拉取）
+    private val _energyRidgeSamples = MutableStateFlow<List<EnergyRidgeSample>>(emptyList())
+    val energyRidgeSamples: StateFlow<List<EnergyRidgeSample>> = _energyRidgeSamples.asStateFlow()
+
     val danmakuConfig: StateFlow<DanmakuConfig> = danmakuPrefs.config
         .stateInWhileSubscribed(viewModelScope, danmakuPrefs.currentConfig())
 
@@ -77,7 +90,56 @@ class VideoViewModel @Inject constructor(
         viewModelScope.launch {
             playbackController.playbackEnded.collect { handlePlaybackEnded() }
         }
+        // 二改新增：监听开关与视频切换，自动拉取弹幕密度数据
+        viewModelScope.launch { observeEnergyProgressBar() }
     }
+
+    // 二改新增：组合开关与视频ID，开关开启且视频就绪时拉取弹幕密度
+    private suspend fun observeEnergyProgressBar() {
+        combine(
+            energyProgressBarEnabled,
+            videoState,
+            playbackProgress
+        ) { enabled, state, progress ->
+            Triple(enabled, state.ids, progress.durationMs)
+        }.collect { (enabled, ids, durationMs) ->
+            if (!enabled || !ids.danmakuReady || durationMs <= 0L) {
+                _energyRidgeSamples.value = emptyList()
+                return@collect
+            }
+            val cid = ids.cid
+            // 视频切换时重置缓存，允许重新拉取
+            if (cid != lastEnergyCid) {
+                lastEnergyCid = cid
+                _energyRidgeSamples.value = emptyList()
+            }
+            // 同一视频已加载或正在加载时跳过，避免 playbackProgress 每帧重复拉取
+            if (_energyRidgeSamples.value.isNotEmpty() || loadingEnergy) return@collect
+            loadingEnergy = true
+            try {
+                loadEnergyRidgeSamples(durationMs)
+            } finally {
+                loadingEnergy = false
+            }
+        }
+    }
+
+    // 二改新增：拉取全量弹幕时间戳，聚合为密度采样点
+    private suspend fun loadEnergyRidgeSamples(durationMs: Long) {
+        val progressMsList = playbackController.fetchAllDanmakuProgressMs()
+        if (progressMsList.isEmpty()) {
+            _energyRidgeSamples.value = emptyList()
+            return
+        }
+        val stepSeconds = ((durationMs / 1000L / 240).coerceIn(2L, 10L)).toInt()
+        val counts = buildDanmakuDensityCounts(progressMsList, durationMs, stepSeconds)
+        val normalized = normalizeDensityCounts(counts)
+        _energyRidgeSamples.value = buildEnergyRidgeSamples(normalized, durationMs, stepSeconds)
+    }
+
+    private var lastEnergyCid: Long = 0L
+    // 二改新增：加载中标志，防止 playbackProgress 每帧触发时重复并发拉取弹幕
+    private var loadingEnergy = false
 
     fun performSponsorBlockAction(action: SponsorBlockAction) {
         playbackController.performSponsorBlockAction(action)

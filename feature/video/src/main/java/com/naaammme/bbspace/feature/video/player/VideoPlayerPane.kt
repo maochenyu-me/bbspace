@@ -50,13 +50,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+// 二改：Stroke 属于 drawscope 包，不是 graphics 根包
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+// 二改新增：高能进度条 Canvas 视觉层（弹幕密度山脊 + 磨砂轨道 + 圆点滑块）
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -137,6 +147,8 @@ internal fun VideoPlayerPane(
     val danmakuSendVisible by viewModel.danmakuSendVisible.collectAsStateWithLifecycle()
     val isSendingDanmaku by viewModel.isSendingDanmaku.collectAsStateWithLifecycle()
     val danmakuSendToast by viewModel.toast.collectAsStateWithLifecycle()
+    // 二改新增：高能进度条采样点（弹幕密度山脊）
+    val energyRidgeSamples by viewModel.energyRidgeSamples.collectAsStateWithLifecycle()
     var activeDialog by remember { mutableStateOf<PlayerDialog?>(null) }
     var showPlaybackSheet by remember { mutableStateOf(false) }
     var showCtrl by remember { mutableStateOf(false) }
@@ -282,6 +294,8 @@ internal fun VideoPlayerPane(
             fullscreenSwipeReverse = fullscreenSwipeReverse,
             zoomState = zoomState,
             showCtrl = showCtrl,
+            // 二改新增：高能进度条采样点
+            energyRidgeSamples = energyRidgeSamples,
             locked = locked,
             showLockButtons = isFull && ((!locked && showCtrl) || (locked && showLocks)),
             activeDialog = activeDialog,
@@ -615,6 +629,8 @@ private fun VideoPlayerOverlay(
     fullscreenSwipeReverse: Boolean,
     zoomState: VideoZoomState?,
     showCtrl: Boolean,
+    // 二改新增：高能进度条采样点（弹幕密度山脊）
+    energyRidgeSamples: List<EnergyRidgeSample>,
     activeDialog: PlayerDialog?,
     showPlaybackSheet: Boolean,
     onShowCtrlChange: (Boolean) -> Unit,
@@ -783,6 +799,8 @@ private fun VideoPlayerOverlay(
                 onShowQ = onShowQ,
                 onShowSp = onShowSp,
                 onToggleFull = onToggleFull,
+                // 二改新增：高能进度条采样点
+                energyRidgeSamples = energyRidgeSamples,
                 // 二改新增：竖屏全屏底部弹幕控制
                 showDanmakuControls = isFull && isPortraitScreen && danmakuButtonsAtBottom,
                 danmakuOn = danmakuOn,
@@ -990,6 +1008,8 @@ private fun PlayerCtrlBarHost(
     onShowQ: () -> Unit,
     onShowSp: () -> Unit,
     onToggleFull: () -> Unit,
+    // 二改新增：高能进度条采样点
+    energyRidgeSamples: List<EnergyRidgeSample>,
     modifier: Modifier = Modifier,
     // 二改新增：竖屏全屏底部弹幕控制
     showDanmakuControls: Boolean = false,
@@ -1007,6 +1027,12 @@ private fun PlayerCtrlBarHost(
     val barMs = dragSeekMs ?: gestureSeekMs ?: progress.positionMs
     val sliderVal = if (durationMs > 0L) {
         (barMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    // 二改新增：缓冲进度比例，供高能进度条 Canvas 绘制缓冲条
+    val bufferedFraction = if (durationMs > 0L) {
+        (progress.bufferedPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
     }
@@ -1039,6 +1065,10 @@ private fun PlayerCtrlBarHost(
             onDragMsChange(null)
         },
         trackMarkers = { sponsorBlockTrackMarkers(viewModel.sponsorBlockState, durationMs) },
+        // 二改新增：缓冲进度比例，供高能进度条 Canvas 绘制缓冲条
+        bufferedFraction = bufferedFraction,
+        // 二改新增：高能进度条采样点
+        energyRidgeSamples = energyRidgeSamples,
         // 二改新增：竖屏全屏底部弹幕控制
         showDanmakuControls = showDanmakuControls,
         danmakuOn = danmakuOn,
@@ -1076,6 +1106,10 @@ private fun PlayerCtrlBar(
     onSeekChange: (Float) -> Unit,
     onSeekDone: () -> Unit,
     trackMarkers: @Composable () -> Modifier,
+    // 二改新增：缓冲进度比例（0..1），供高能进度条 Canvas 绘制缓冲条
+    bufferedFraction: Float = 0f,
+    // 二改新增：高能进度条采样点（弹幕密度山脊），空列表时回退为纯进度条
+    energyRidgeSamples: List<EnergyRidgeSample> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -1104,23 +1138,124 @@ private fun PlayerCtrlBar(
                 disabledActiveTrackColor = Color.White.copy(alpha = 0.16f),
                 disabledInactiveTrackColor = Color.White.copy(alpha = 0.1f)
             )
-            Slider(
-                value = sliderVal,
-                onValueChange = onSeekChange,
-                onValueChangeFinished = onSeekDone,
-                enabled = sliderOn,
-                colors = sliderColors,
-                track = { sliderState ->
-                    SliderDefaults.Track(
-                        sliderState = sliderState,
-                        modifier = trackMarkers(),
-                        colors = sliderColors,
-                        enabled = sliderOn
-                    )
-                },
+            // 二改新增：高能进度条 = Box 同区域叠两层。下层 Spacer 画视觉（山脊/底轨/滑块），
+            // 上层 Slider 承载点击/拖动手势（颜色透明）。两层同占一块 20dp 区域，Slider 手势完整。
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-            )
+                    .height(20.dp)
+            ) {
+                // 下层：视觉层，Spacer 天然不接收触摸，drawBehind 在内容之下绘制
+                Spacer(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .drawBehind {
+                            val w = size.width
+                            val trackHeightPx = 4.dp.toPx()
+                            val centerY = size.height / 2f
+                            val trackTop = centerY - trackHeightPx / 2f
+                            val thumbR = 6.dp.toPx()
+                            val progressX = w * sliderVal
+                            // 山脊几何：密度分档加权，高能段更高
+                            val ridgeHeight = 11.dp.toPx()
+                            val ridgePoints = energyRidgeSamples.map { sample ->
+                                val intensity = when (sample.density) {
+                                    EnergyDensity.QUIET -> sample.intensity * 0.78f
+                                    EnergyDensity.NORMAL -> sample.intensity
+                                    EnergyDensity.HOT -> sample.intensity * 1.14f
+                                }.coerceIn(0f, 1f)
+                                Offset(w * sample.fraction.coerceIn(0f, 1f), centerY - ridgeHeight * intensity)
+                            }
+                            val ridgePath = Path().apply {
+                                moveTo(0f, centerY)
+                                ridgePoints.forEach { lineTo(it.x, it.y) }
+                                lineTo(w, centerY)
+                                close()
+                            }
+                            val ridgeLinePath = Path().apply {
+                                ridgePoints.forEachIndexed { i, p ->
+                                    if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
+                                }
+                            }
+                            // 高能段单独描亮线
+                            val hotSegments = (0 until (ridgePoints.size - 1).coerceAtLeast(0)).filter { i ->
+                                energyRidgeSamples[i].density == EnergyDensity.HOT ||
+                                    energyRidgeSamples[i + 1].density == EnergyDensity.HOT
+                            }
+                            val ridgeBrush = Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.05f)),
+                                startY = centerY - ridgeHeight, endY = centerY
+                            )
+                            val ridgeGlow = Stroke(trackHeightPx * 2.6f, cap = StrokeCap.Round)
+                            val ridgeStroke = Stroke(trackHeightPx * 0.85f, cap = StrokeCap.Round)
+                            // 磨砂底轨
+                            drawRoundRect(
+                                color = Color.White.copy(alpha = 0.22f),
+                                topLeft = Offset(0f, trackTop),
+                                size = Size(w, trackHeightPx),
+                                cornerRadius = CornerRadius(trackHeightPx / 2f)
+                            )
+                            // 高能山脊（弹幕密度）
+                            if (ridgePoints.size >= 2 && w > 0f) {
+                                drawPath(ridgePath, ridgeBrush)
+                                drawPath(ridgeLinePath, Color.White.copy(alpha = 0.40f), style = ridgeStroke)
+                                drawPath(ridgeLinePath, Color.White.copy(alpha = 0.12f), style = ridgeGlow)
+                                hotSegments.forEach { i ->
+                                    drawLine(
+                                        Color.White.copy(alpha = 0.62f),
+                                        ridgePoints[i], ridgePoints[i + 1],
+                                        trackHeightPx * 1.2f, StrokeCap.Round
+                                    )
+                                }
+                            }
+                            // 缓冲进度（bufferedFraction 由 PlayerCtrlBarHost 计算后传入）
+                            if (bufferedFraction > sliderVal) {
+                                drawRoundRect(
+                                    color = Color.White.copy(alpha = 0.34f),
+                                    topLeft = Offset(progressX, trackTop),
+                                    size = Size(w * bufferedFraction - progressX, trackHeightPx),
+                                    cornerRadius = CornerRadius(trackHeightPx / 2f)
+                                )
+                            }
+                            // 已播放进度
+                            drawRoundRect(
+                                color = Color.White,
+                                topLeft = Offset(0f, trackTop),
+                                size = Size(progressX.coerceAtLeast(0f), trackHeightPx),
+                                cornerRadius = CornerRadius(trackHeightPx / 2f)
+                            )
+                            // 滑块圆点
+                            drawCircle(
+                                color = Color.White,
+                                radius = thumbR,
+                                center = Offset(progressX, centerY)
+                            )
+                        }
+                )
+                // 上层：透明 Slider 承载手势（点击跳转 + 拖动 seek），赞助片段标记挂在 track 上
+                Slider(
+                    value = sliderVal,
+                    onValueChange = onSeekChange,
+                    onValueChangeFinished = onSeekDone,
+                    enabled = sliderOn,
+                    colors = sliderColors,
+                    thumb = { Spacer(Modifier.size(1.dp)) },
+                    track = { sliderState ->
+                        SliderDefaults.Track(
+                            sliderState = sliderState,
+                            modifier = trackMarkers(),
+                            colors = SliderDefaults.colors(
+                                activeTrackColor = Color.Transparent,
+                                inactiveTrackColor = Color.Transparent,
+                                disabledActiveTrackColor = Color.Transparent,
+                                disabledInactiveTrackColor = Color.Transparent
+                            ),
+                            enabled = sliderOn
+                        )
+                    },
+                    modifier = Modifier.matchParentSize()
+                )
+            }
 
             Row(
                 modifier = Modifier

@@ -813,3 +813,38 @@ https://www.bilibili.com/video/{bvid}
 - **图标**：复制链接 `Icons.Outlined.Link`；更多 `Icons.Outlined.MoreHoriz`；微信/QQ 用**品牌彩色图标**（`feature/video/src/main/res/drawable/ic_wechat.xml` / `ic_qq.xml`，Material Icons 无此品牌字形，按约定自建 vector 复刻官方 logo，占满整圆渲染）
 - **不依赖 `fullOn`**：详情页半屏时的分享 chip 和播放器全屏时的分享按钮共用同一面板，`sharePanelOn` 状态全局控制
 - **未安装目标应用回退**：`shareToTarget` 返回 false 时自动降级到系统分享面板（提示"未安装微信/QQ"后仍可分享）
+
+---
+
+## 高能进度条（弹幕密度山脊）（feat/energy-progress-bar，2026-12-10）
+
+### 功能说明
+
+- 参照 BiliPai 播放器实现，在进度条上叠加**弹幕密度山脊曲线**，高亮视频高能片段，优化原单调进度条
+- 「更多设置 > 音视频设置 > 进度条」新增**「是否开启高能进度条」**开关，**默认关闭**
+- 数据源走**弹幕密度兜底**（官方 pbp 接口 `bvc.bilivideo.com/pbp/data` 已 404，沿用 BiliPai 的兜底方案）：gRPC 拉全量分段弹幕 → 按秒桶聚合 → 归一化 → 分级（QUIET/NORMAL/HOT）
+- 渲染层参照 BiliPai `VideoProgressBar`：磨砂底轨 + 山脊渐变填充 + 山脊描边/辉光 + HOT 段加亮线 + 右侧圆点滑块；赞助片段（SponsorBlock）标记保留
+
+### 新增文件
+
+| 文件 | 说明 |
+|------|------|
+| `feature/video/.../player/EnergyProgressCalculator.kt` | 高能进度条核心计算：`EnergyDensity`（QUIET/NORMAL/HOT）+ `EnergyRidgeSample`（fraction/intensity/density）；`buildDanmakuDensityCounts`（弹幕时间按秒桶聚合，目标约 240 桶）/`normalizeDensityCounts`（按峰值归一化）/`resolveEnergyDensity`（分级阈值 0.30/0.70）/`buildEnergyRidgeSamples`（生成渲染层采样点） |
+
+### 修改文件
+
+| 文件 | 说明 |
+|------|------|
+| `core/danmaku/.../VodDanmakuRepository.kt` | 新增 `fetchAllProgressMs(ids, durationMs)`：按 6 分钟窗口并发拉全量分段弹幕，汇总 `DanmakuItem.progressMs`；单段失败跳过不影响其它段；补 `ResolvedVideoIds`/`danmakuWindowStartMs`/`toDanmakuWindowId` + 协程 `async`/`awaitAll`/`coroutineScope` import |
+| `core/video/.../playback/VideoPlaybackController.kt` | ① 构造函数 `danmakuRepository` 由参数提升为 `private val`；② 新增 `fetchAllDanmakuProgressMs()`：从 `vodSession` 取 ids + playbackSource/player duration，调仓库拉全量弹幕时间 |
+| `core/settings/.../AppPrefs.kt` | `PlaybackPrefs` 加 `energyProgressBar = store.boolean("energy_progress_bar", false)` |
+| `feature/video/VideoViewModel.kt` | ① 暴露 `energyProgressBarEnabled`（开关 StateFlow）+ `energyRidgeSamples`（采样点 StateFlow）；② `observeEnergyProgressBar()` combine 开关+视频状态+进度，按 cid 去重、`loadingEnergy` 防并发重复拉取；③ `loadEnergyRidgeSamples()` 调 controller 拉弹幕 → 聚合归一化 → 生成采样点 |
+| `feature/video/.../player/VideoPlayerPane.kt` | ① 数据链路：`VideoPlayerPane` → `VideoPlayerOverlay` → `PlayerCtrlBarHost` → `PlayerCtrlBar` 逐层传 `energyRidgeSamples`；② `PlayerCtrlBarHost` 计算并传 `bufferedFraction`（缓冲比例）；③ **绘制层**：M3 Slider 保留手势与 SponsorBlock 标记（`trackMarkers()` 仍挂在其 Track modifier，轨道颜色改透明），thumb 改 1dp 透明占位，其下叠 `drawWithCache` Canvas 视觉层画磨砂底轨 + 山脊渐变/描边/辉光/HOT 加亮线 + 缓冲条 + 已播放进度 + 圆点滑块 |
+| `feature/settings/.../audioVideo/AudioVideoSettingsScreen.kt` | 新增「进度条」分组 header + 「是否开启高能进度条」`SettingSwitch`（`prefs.energyProgressBar`，默认关闭） |
+
+### 上游合并注意
+
+- **`VideoPlayerPane.kt` 高冲突**：本次重构了 `PlayerCtrlBar` 的 Slider 区（透明化 + Canvas 叠加），并在 `VideoPlayerPane`/`VideoPlayerOverlay`/`PlayerCtrlBarHost`/`PlayerCtrlBar` 四层加了 `energyRidgeSamples` 参数；上游若改动播放器控制栏，合并时需重点比对这几处
+- **`AppPrefs.kt` FeedPrefs**：本次仅加 `energyProgressBar` 一个 boolean，风险低；`SettingStore` 未新增方法（复用已有 `boolean()`）
+- **`VodDanmakuRepository` / `VideoPlaybackController`**：新增方法不改已有签名；`danmakuRepository` 提升为 `private val` 是唯一构造改动，上游若改该构造参数列表需注意
+- **图标约定**：本次未用任何图标（纯 Canvas 绘制），符合「图标用图标库」约定

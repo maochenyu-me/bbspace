@@ -161,6 +161,17 @@ fun AudioVideoSettingsScreen(
                 setting = prefs.danmakuButtonsAtBottom
             )
         }
+        // 二改新增：高能进度条开关（弹幕密度山脊，默认关闭）
+        item(key = "header_progress") {
+            SettingSectionHeader("进度条")
+        }
+        item(key = "energy_progress_bar") {
+            SettingSwitch(
+                title = "是否开启高能进度条",
+                subtitle = "在进度条上叠加弹幕密度山脊曲线，高亮高能片段（开启后播放时加载弹幕数据）",
+                setting = prefs.energyProgressBar
+            )
+        }
     }
 }
 
