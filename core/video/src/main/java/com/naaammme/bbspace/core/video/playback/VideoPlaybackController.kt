@@ -70,7 +70,8 @@ import okhttp3.OkHttpClient
 class VideoPlaybackController @Inject internal constructor(
     private val videoRepository: VideoPlayerRepository,
     private val detailRepository: VideoDetailRepository,
-    danmakuRepository: VodDanmakuRepository,
+    // 二改新增：提升为属性，供高能进度条拉取全量弹幕时间戳
+    private val danmakuRepository: VodDanmakuRepository,
     private val playbackPrefs: PlaybackPrefs,
     private val danmakuPrefs: DanmakuPrefs,
     private val reporter: PlaybackReporter,
@@ -292,6 +293,18 @@ class VideoPlaybackController @Inject internal constructor(
         val source = state.playbackSource ?: return
         val audio = source.audios.firstOrNull { it.id == audioId } ?: return
         applyVideoSelection(state = state.copy(currentAudio = audio))
+    }
+
+    // 二改新增：拉取整支视频的全量弹幕出现时间（毫秒），供高能进度条构建弹幕密度曲线。
+    // 失败或未就绪时返回空列表，不影响播放。
+    suspend fun fetchAllDanmakuProgressMs(): List<Int> {
+        val state = vodSession.value
+        val ids = state.ids.takeIf { it.danmakuReady } ?: return emptyList()
+        val durationMs = state.playbackSource?.durationMs
+            ?.takeIf { it > 0L }
+            ?: player.value?.duration?.takeIf { it > 0L }
+            ?: return emptyList()
+        return danmakuRepository.fetchAllProgressMs(ids, durationMs)
     }
 
     // 打开视频
